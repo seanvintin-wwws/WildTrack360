@@ -5,6 +5,7 @@ import {
   type ReferenceRow,
   buildExpectedCurve,
   buildSeries,
+  calculateGPD,
   referenceForSex,
   resolveBirthDate,
   sexCurvesIdentical,
@@ -136,5 +137,39 @@ describe('summariseAnimal', () => {
 
   it('reports unknown when an animal cannot be aged', () => {
     expect(summariseAnimal({ ...moss, measurements: [] }, ghff, today).status).toBe('unknown');
+  });
+});
+
+describe('WFA and GPD', () => {
+  const today = new Date('2026-11-16T08:00:00.000Z');
+
+  it('gives WFA as actual minus expected, in whole grams', () => {
+    // 95 - 106.7 = -11.7 -> -12 g; 110 - 106.7 = 3.3 -> 3 g
+    expect(summariseAnimal(pip, ghff, today).wfaGrams).toBe(-12);
+    expect(summariseAnimal(moss, ghff, today).wfaGrams).toBe(3);
+  });
+
+  it('gives GPD as weight gained divided by days', () => {
+    // 87 g -> 95 g over 7 days = 1.1 g/day. DEECA day 3 -> day 10: 91 -> 106.7 g = 2.2 g/day.
+    const gpd = summariseAnimal(pip, ghff, today).gpd!;
+    expect(gpd.days).toBe(7);
+    expect(gpd.actual).toBe(1.1);
+    expect(gpd.expected).toBe(2.2);
+  });
+
+  it('needs at least two weights', () => {
+    expect(summariseAnimal(moss, ghff, today).gpd).toBeNull();
+  });
+
+  it('uses the past week where there is one, not the whole history', () => {
+    const m = [
+      { date: '2026-10-01T13:00:00.000Z', weightGrams: 80, armLengthMm: null },
+      { date: '2026-10-12T13:00:00.000Z', weightGrams: 100, armLengthMm: null },
+      { date: '2026-10-19T13:00:00.000Z', weightGrams: 114, armLengthMm: null },
+    ];
+    const gpd = calculateGPD(m, null, ghff)!;
+    expect(gpd.days).toBe(7);
+    expect(gpd.actual).toBe(2);
+    expect(gpd.expected).toBeNull();
   });
 });
