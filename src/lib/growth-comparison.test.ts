@@ -117,7 +117,9 @@ describe('summariseAnimal', () => {
   it('flags Pip as behind on weight at day 10', () => {
     const s = summariseAnimal(pip, ghff, today);
     expect(s.latestAgeDays).toBe(10);
-    expect(s.ageTodayDays).toBe(11);
+    // Latest weigh-in and "today" fall on the same Sydney calendar day (16/11),
+    // so the age is the same; days are counted on calendar dates, not rounded hours.
+    expect(s.ageTodayDays).toBe(10);
     // DEECA day 10 = 99 + (117-99) * 3/7 = 106.7 g
     expect(s.weight?.expected).toBe(106.7);
     expect(s.weight?.difference).toBe(-11.7);
