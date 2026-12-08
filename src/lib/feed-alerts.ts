@@ -371,6 +371,15 @@ export interface FeedAlert {
   subject: string;
   text: string;
   html: string;
+  /** Short plain message for the shelter WhatsApp group (WhatsApp *bold* markup). */
+  whatsappText: string;
+  /** One-tap link that opens WhatsApp with whatsappText ready to send. */
+  whatsappUrl: string;
+}
+
+/** wa.me link that opens WhatsApp (phone or desktop) with the message filled in; the user picks the chat. */
+export function whatsappShareUrl(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 const FORMULA_LABEL: Record<AlertFormula, string> = {
@@ -432,11 +441,13 @@ export function buildFeedAlert(
     '',
   ];
   const htmlRows: string[] = [];
+  const waLines: string[] = [`*Flying-fox feeds ${nice}* (${FORMULA_LABEL[formula]})`, ''];
   for (const l of lines) {
     const id = l.orgAnimalId ? ` (${l.orgAnimalId.replace(/^.*-(\d+)$/, '$1')})` : '';
     if (!l.today) {
       textLines.push(`${l.name}${id}: no forearm or date of birth recorded, can't work out age.`);
       htmlRows.push(`<tr><td><b>${l.name}</b>${id}</td><td colspan="2">No forearm or date of birth recorded, can't work out age.</td></tr>`);
+      waLines.push(`*${l.name}*: no forearm or date of birth recorded, check WildTrack360`);
       continue;
     }
     const p = l.today;
@@ -453,6 +464,8 @@ export function buildFeedAlert(
         : 'No forearm recorded: age is from the date of birth in WildTrack360.';
     textLines.push(`   ${ageNote}`);
     if (p.milestone) textLines.push(`   Chart note: ${p.milestone}`);
+    waLines.push(`${l.changed ? '🔺 ' : ''}*${l.name}* (day ${p.ageDays}): ${describe(p)}${p.weaned ? '' : times}${l.changed ? ' _(changed)_' : ''}`);
+    if (p.milestone) waLines.push(`   Note: ${p.milestone}`);
     htmlRows.push(
       `<tr style="${l.changed ? 'background:#fff7d6' : ''}"><td><b>${l.name}</b>${id}${l.changed ? ' <span style="color:#b45309">changed</span>' : ''}</td><td>day ${p.ageDays}</td><td>${describe(p)}${p.weaned ? '' : `<br><span style="color:#666">${times.replace(' at ', '')}</span>`}<br><span style="color:#666;font-size:12px">${ageNote}</span>${p.milestone ? `<br><i>Chart note: ${p.milestone}</i>` : ''}</td></tr>`
     );
@@ -469,14 +482,20 @@ export function buildFeedAlert(
   const footer =
     'These are milk-for-age volumes. Newly arrived pups are fed for their weight until settled, and should be on milk-for-age by the end of their second week in care (Manual 3.026). The chart is a guide only: offer, never force.';
 
-  textLines.push('', recipe, derived, footer, '', `WildTrack360: ${appUrl}/tools/growth-comparison`);
+  if (recipe) waLines.push('', recipe);
+  waLines.push('', 'Chart is a guide only: offer, never force.');
+  const whatsappText = waLines.join('\n');
+  const whatsappUrl = whatsappShareUrl(whatsappText);
+
+  textLines.push('', recipe, derived, footer, '', `Share to the shelter WhatsApp group: ${whatsappUrl}`, '', `WildTrack360: ${appUrl}/tools/growth-comparison`);
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">
 <p><b>Flying-fox feeds for ${nice}</b> (${FORMULA_LABEL[formula]})</p>
 <table cellpadding="6" style="border-collapse:collapse;border:1px solid #ddd">${htmlRows.join('')}</table>
 ${recipe ? `<p>${recipe}</p>` : ''}
+<p><a href="${whatsappUrl}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:6px">Share to WhatsApp group</a><br><span style="color:#666;font-size:12px">Opens WhatsApp with today's feeds written out. Pick the shelter group and press send.</span></p>
 <p style="color:#666;font-size:12px">${derived} ${footer}</p>
 <p style="font-size:12px"><a href="${appUrl}/tools/growth-comparison">Open WildTrack360 growth comparison</a></p>
 </div>`;
 
-  return { date: today, formula, lines, anyChanged, subject, text: textLines.filter((x, i, arr) => x !== '' || arr[i - 1] !== '').join('\n'), html };
+  return { date: today, formula, lines, anyChanged, subject, text: textLines.filter((x, i, arr) => x !== '' || arr[i - 1] !== '').join('\n'), html, whatsappText, whatsappUrl };
 }

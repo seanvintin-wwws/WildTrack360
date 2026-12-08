@@ -161,6 +161,20 @@ describe('buildFeedAlert', () => {
     expect(a.text).not.toMatch(/derived/i);
   });
 
+  it('builds a one-tap WhatsApp share with the same volumes as the email', () => {
+    const a = buildFeedAlert([pip, moss], now, 'goats-milk');
+    expect(a.whatsappText).toMatch(/^\*Flying-fox feeds Thu, 22 Oct\*/);
+    expect(a.whatsappText).toMatch(/🔺 \*Pip\* \(day 14\): 31 mL\/day, 5 feeds: 6 \/ 6 \/ 6 \/ 6 \/ 7 mL.*_\(changed\)_/);
+    expect(a.whatsappText).toMatch(/\*Moss\* \(day 17\): 33 mL\/day/);
+    expect(a.whatsappText).not.toMatch(/🔺 \*Moss\*/);
+    expect(a.whatsappText).toMatch(/64 mL goat's milk \+ 2\.2 g Glucodin/);
+    expect(a.whatsappUrl.startsWith('https://wa.me/?text=')).toBe(true);
+    expect(decodeURIComponent(a.whatsappUrl.slice('https://wa.me/?text='.length))).toBe(a.whatsappText);
+    expect(a.html).toContain(`href="${a.whatsappUrl}"`);
+    expect(a.html).toContain('Share to WhatsApp group');
+    expect(a.text).toContain(a.whatsappUrl);
+  });
+
   it('flags the 2-week chart note', () => {
     const a = buildFeedAlert([pip], now, 'goats-milk');
     expect(a.text).toMatch(/Chart note: Start the transition to feeding for age/);
