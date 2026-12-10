@@ -378,6 +378,8 @@ export interface FeedAlert {
   whatsappText: string;
   /** One-tap link that opens WhatsApp with whatsappText ready to send. */
   whatsappUrl: string;
+  /** WildTrack360 page showing whatsappText with a Copy button (keeps emoji intact). */
+  shareUrl: string;
 }
 
 /**
@@ -413,6 +415,11 @@ function nailDot(name: string): string {
   return `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${css};border:1px solid rgba(0,0,0,.15);margin-right:6px;vertical-align:middle"></span>${sparkle}`;
 }
 
+/** Public page that shows the WhatsApp text with a Copy button. */
+export function feedSharePageUrl(text: string, appUrl = 'https://wild-track360.vercel.app'): string {
+  return `${appUrl}/api/internal/feed-share?t=${encodeURIComponent(text)}`;
+}
+
 /** wa.me link that opens WhatsApp (phone or desktop) with the message filled in; the user picks the chat. */
 export function whatsappShareUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
@@ -433,7 +440,7 @@ function describe(p: FeedPlanForAge): string {
 function describeShort(p: FeedPlanForAge): string {
   if (p.weaned) return 'weaned, no milk';
   const sameAll = p.schedule.every((v) => v === p.schedule[0]);
-  return `${p.dailyMl} mL/day: ${sameAll ? `${p.schedule[0]} mL × ${p.feedsPerDay}` : p.schedule.join(' / ') + ' mL'}`;
+  return `${p.dailyMl} mL a day → ${sameAll ? `${p.schedule[0]} mL × ${p.feedsPerDay}` : p.schedule.join(' / ') + ' mL'}`;
 }
 
 /** Chart age in words, e.g. 66 -> "9 weeks 3 days". */
@@ -503,17 +510,19 @@ export function buildFeedAlert(
   const milkLines = lines.filter((l) => l.today && !l.today.weaned);
   const feedCounts = new Set(milkLines.map((l) => l.today!.feedsPerDay));
   const sharedTimes = feedCounts.size === 1 ? FEED_TIMES[[...feedCounts][0]] : undefined;
-  // No emoji in the WhatsApp text: WhatsApp Desktop turns emoji from share links
-  // into question-mark boxes (seen 10 Dec 2026). Plain symbols like · and → are safe.
-  const waLines: string[] = [`*Flying-fox feeds · ${nice}*`, `_${FORMULA_LABEL[formula]}_`];
-  if (sharedTimes) waLines.push(`Feeds at ${sharedTimes.split(', ').join(' · ')}`);
+  // Emoji survive copy-and-paste into WhatsApp, but WhatsApp Desktop turns
+  // emoji from a wa.me share link into ? boxes (10 Dec 2026). So the email's
+  // button opens a copy page (/api/internal/feed-share), not wa.me.
+  const waLines: string[] = [`🦇 *Flying-fox feeds · ${nice}*`, `🍼 ${FORMULA_LABEL[formula][0].toUpperCase()}${FORMULA_LABEL[formula].slice(1)}`];
+  if (sharedTimes) waLines.push(`⏰ ${sharedTimes.split(', ').join(' · ')}`);
   waLines.push('');
   for (const l of lines) {
     const id = l.orgAnimalId ? ` (${l.orgAnimalId.replace(/^.*-(\d+)$/, '$1')})` : '';
     if (!l.today) {
       textLines.push(`${l.name}${id}: no forearm or date of birth recorded, can't work out age.`);
       htmlRows.push(`<tr><td>${nailDot(l.name)}<b>${l.name}</b>${id}</td><td colspan="2">No forearm or date of birth recorded, can't work out age.</td></tr>`);
-      waLines.push(`*${l.name}*: no forearm or date of birth recorded, check WildTrack360`);
+      if (waLines[waLines.length - 1] !== '') waLines.push('');
+      waLines.push(`${nailColour(l.name).emoji} *${l.name}*: no forearm or date of birth recorded, check WildTrack360`);
       continue;
     }
     const p = l.today;
@@ -532,9 +541,10 @@ export function buildFeedAlert(
     if (p.milestone) textLines.push(`   Chart note: ${p.milestone}`);
     const waTimes = p.weaned || sharedTimes ? '' : times;
     if (waLines[waLines.length - 1] !== '') waLines.push('');
-    waLines.push(`*${l.name}* · ${ageWords(p.ageDays)} old${sexWord(l.sex)}${l.changed ? ' · _changed_' : ''}`);
-    waLines.push(`→ ${describeShort(p)}${waTimes}`);
-    if (p.milestone) waLines.push(`→ _${p.milestone}_`);
+    waLines.push(`${nailColour(l.name).emoji} *${l.name}*  ·  ${sexWord(l.sex).replace(' · ', '')}${sexWord(l.sex) ? ', ' : ''}${ageWords(p.ageDays)}`);
+    waLines.push(`${describeShort(p)}${waTimes}`);
+    if (l.changed) waLines.push('🔺 _Feed changed today_');
+    if (p.milestone) waLines.push(`📌 _${p.milestone}_`);
     htmlRows.push(
       `<tr style="${l.changed ? 'background:#fff7d6' : ''}"><td>${nailDot(l.name)}<b>${l.name}</b>${id}${l.changed ? ' <span style="color:#b45309">changed</span>' : ''}</td><td>day ${p.ageDays}</td><td>${describe(p)}${p.weaned ? '' : `<br><span style="color:#666">${times.replace(' at ', '')}</span>`}<br><span style="color:#666;font-size:12px">${ageNote}</span>${p.milestone ? `<br><i>Chart note: ${p.milestone}</i>` : ''}</td></tr>`
     );
@@ -551,20 +561,26 @@ export function buildFeedAlert(
   const footer =
     'These are milk-for-age volumes. Newly arrived pups are fed for their weight until settled, and should be on milk-for-age by the end of their second week in care (Manual 3.026). The chart is a guide only: offer, never force.';
 
-  if (recipe) waLines.push('', `*Make up for today* (${Math.round(totalToday)} mL): ${goatRecipeFor(Math.ceil(totalToday))}`);
-  waLines.push('', '_Chart is a guide only: offer, never force._');
+  if (recipe) {
+    const ml = Math.ceil(totalToday);
+    const glucose = Math.round(((ml * 3.5) / 100) * 10) / 10;
+    const syrup = Math.round((ml / 100) * 10) / 10;
+    waLines.push('', `🥛 *Make up today:* ${ml} mL goat's milk · ${glucose} g Glucodin · ${syrup} mL calcium syrup`);
+  }
+  waLines.push('', '💛 _Offer, never force: the chart is a guide only._');
   const whatsappText = waLines.join('\n');
   const whatsappUrl = whatsappShareUrl(whatsappText);
+  const shareUrl = feedSharePageUrl(whatsappText, appUrl);
 
-  textLines.push('', recipe, derived, footer, '', `Share to the shelter WhatsApp group: ${whatsappUrl}`, '', `WildTrack360: ${appUrl}/tools/growth-comparison`);
+  textLines.push('', recipe, derived, footer, '', `Copy for the shelter WhatsApp group: ${shareUrl}`, '', `WildTrack360: ${appUrl}/tools/growth-comparison`);
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">
 <p><b>Flying-fox feeds for ${nice}</b> (${FORMULA_LABEL[formula]})</p>
 <table cellpadding="6" style="border-collapse:collapse;border:1px solid #ddd">${htmlRows.join('')}</table>
 ${recipe ? `<p>${recipe}</p>` : ''}
-<p><a href="${whatsappUrl}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:6px">Share to WhatsApp group</a><br><span style="color:#666;font-size:12px">Opens WhatsApp with today's feeds written out. Pick the shelter group and press send.</span></p>
+<p><a href="${shareUrl}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:6px">Copy for WhatsApp group</a><br><span style="color:#666;font-size:12px">Opens today's feeds with a Copy button. Copy, open the shelter group, paste and send.</span></p>
 <p style="color:#666;font-size:12px">${derived} ${footer}</p>
 <p style="font-size:12px"><a href="${appUrl}/tools/growth-comparison">Open WildTrack360 growth comparison</a></p>
 </div>`;
 
-  return { date: today, formula, lines, anyChanged, subject, text: textLines.filter((x, i, arr) => x !== '' || arr[i - 1] !== '').join('\n'), html, whatsappText, whatsappUrl };
+  return { date: today, formula, lines, anyChanged, subject, text: textLines.filter((x, i, arr) => x !== '' || arr[i - 1] !== '').join('\n'), html, whatsappText, whatsappUrl, shareUrl };
 }

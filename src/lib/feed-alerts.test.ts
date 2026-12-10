@@ -165,19 +165,19 @@ describe('buildFeedAlert', () => {
 
   it('builds a one-tap WhatsApp share with the same volumes as the email', () => {
     const a = buildFeedAlert([pip, moss], now, 'goats-milk');
-    expect(a.whatsappText).toMatch(/^\*Flying-fox feeds · Thu, 22 Oct\*/);
-    expect(a.whatsappText).toMatch(/\*Pip\* · 2 weeks old · _changed_\n→ 31 mL\/day: 6 \/ 6 \/ 6 \/ 6 \/ 7 mL/);
-    expect(a.whatsappText).toMatch(/\*Moss\* · 2 weeks 3 days old\n→ 33 mL\/day/);
-    expect(a.whatsappText).not.toMatch(/\*Moss\* · 2 weeks 3 days old · _changed_/);
-    expect(a.whatsappText).toMatch(/64 mL goat's milk \+ 2\.2 g Glucodin/);
-    expect(a.whatsappText).toMatch(/Feeds at 7am · 11am · 3pm · 7pm · 11pm/);
+    expect(a.whatsappText).toMatch(/^🦇 \*Flying-fox feeds · Thu, 22 Oct\*/);
+    expect(a.whatsappText).toMatch(/\*Pip\*  ·  2 weeks\n31 mL a day → 6 \/ 6 \/ 6 \/ 6 \/ 7 mL\n🔺 _Feed changed today_/);
+    expect(a.whatsappText).toMatch(/\*Moss\*  ·  2 weeks 3 days\n33 mL a day/);
+    expect(a.whatsappText).toMatch(/64 mL goat's milk · 2\.2 g Glucodin/);
+    expect(a.whatsappText).toMatch(/⏰ 7am · 11am · 3pm · 7pm · 11pm/);
     expect(a.whatsappUrl.startsWith('https://wa.me/?text=')).toBe(true);
-    // WhatsApp Desktop mangles emoji from share links: keep the text emoji-free.
-    expect(a.whatsappText).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(decodeURIComponent(a.whatsappUrl.slice('https://wa.me/?text='.length))).toBe(a.whatsappText);
-    expect(a.html).toContain(`href="${a.whatsappUrl}"`);
-    expect(a.html).toContain('Share to WhatsApp group');
-    expect(a.text).toContain(a.whatsappUrl);
+    // The email links to the copy page (emoji survive paste, not wa.me on Desktop).
+    expect(a.shareUrl.startsWith('https://wild-track360.vercel.app/api/internal/feed-share?t=')).toBe(true);
+    expect(decodeURIComponent(a.shareUrl.split('?t=')[1])).toBe(a.whatsappText);
+    expect(a.html).toContain(`href="${a.shareUrl}"`);
+    expect(a.html).toContain('Copy for WhatsApp group');
+    expect(a.text).toContain(a.shareUrl);
   });
 
   it('flags the 2-week chart note', () => {
