@@ -27,6 +27,7 @@ async function buildForConfig(config: (typeof FEED_ALERT_CONFIGS)[number], now: 
     select: {
       name: true,
       orgAnimalId: true,
+      sex: true,
       dateOfBirth: true,
       growthMeasurements: { select: { date: true, armLengthMm: true }, orderBy: { date: 'asc' } },
     },

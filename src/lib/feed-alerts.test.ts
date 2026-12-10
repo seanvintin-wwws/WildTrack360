@@ -4,6 +4,7 @@ import {
   PINSON_FEED_CHART,
   ageForForearm,
   nailColour,
+  ageWords,
   buildFeedAlert,
   feedPlanForAge,
   resolveAge,
@@ -164,13 +165,15 @@ describe('buildFeedAlert', () => {
 
   it('builds a one-tap WhatsApp share with the same volumes as the email', () => {
     const a = buildFeedAlert([pip, moss], now, 'goats-milk');
-    expect(a.whatsappText).toMatch(/^🦇 \*Flying-fox feeds Thu, 22 Oct\*/);
-    expect(a.whatsappText).toMatch(/\*Pip\* · day 14  🔺 _changed_\n {6}31 mL\/day → 6 \/ 6 \/ 6 \/ 6 \/ 7 mL/);
-    expect(a.whatsappText).toMatch(/\*Moss\* · day 17\n {6}33 mL\/day/);
-    expect(a.whatsappText).not.toMatch(/\*Moss\* · day 17  🔺/);
+    expect(a.whatsappText).toMatch(/^\*Flying-fox feeds · Thu, 22 Oct\*/);
+    expect(a.whatsappText).toMatch(/\*Pip\* · 2 weeks old · _changed_\n→ 31 mL\/day: 6 \/ 6 \/ 6 \/ 6 \/ 7 mL/);
+    expect(a.whatsappText).toMatch(/\*Moss\* · 2 weeks 3 days old\n→ 33 mL\/day/);
+    expect(a.whatsappText).not.toMatch(/\*Moss\* · 2 weeks 3 days old · _changed_/);
     expect(a.whatsappText).toMatch(/64 mL goat's milk \+ 2\.2 g Glucodin/);
-    expect(a.whatsappText).toMatch(/⏰ 7am · 11am · 3pm · 7pm · 11pm/);
+    expect(a.whatsappText).toMatch(/Feeds at 7am · 11am · 3pm · 7pm · 11pm/);
     expect(a.whatsappUrl.startsWith('https://wa.me/?text=')).toBe(true);
+    // WhatsApp Desktop mangles emoji from share links: keep the text emoji-free.
+    expect(a.whatsappText).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(decodeURIComponent(a.whatsappUrl.slice('https://wa.me/?text='.length))).toBe(a.whatsappText);
     expect(a.html).toContain(`href="${a.whatsappUrl}"`);
     expect(a.html).toContain('Share to WhatsApp group');
@@ -235,5 +238,14 @@ describe('nailColour', () => {
     expect(nailColour('Orange').emoji).toBe('🧡');
     expect(nailColour('Grey').emoji).toBe('🩶');
     expect(nailColour('Moss')).toEqual({ emoji: '🦇', css: null });
+  });
+});
+
+describe('ageWords', () => {
+  it('writes chart ages in weeks and days', () => {
+    expect(ageWords(66)).toBe('9 weeks 3 days');
+    expect(ageWords(7)).toBe('1 week');
+    expect(ageWords(8)).toBe('1 week 1 day');
+    expect(ageWords(5)).toBe('5 days');
   });
 });

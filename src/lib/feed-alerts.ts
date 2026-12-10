@@ -314,6 +314,8 @@ function daysBetweenDates(a: string, b: string): number {
 export interface AlertAnimal {
   name: string;
   orgAnimalId: string | null;
+  /** 'Male' / 'Female' (anything else is ignored). */
+  sex?: string | null;
   dateOfBirth: Date | null;
   /** Growth measurements, any order. Only forearm is used here. */
   measurements?: { date: Date; armLengthMm: number | null }[];
@@ -358,6 +360,7 @@ export function resolveAge(a: AlertAnimal, today: string): AgeBasis | null {
 export interface AlertLine {
   name: string;
   orgAnimalId: string | null;
+  sex?: string | null;
   today: FeedPlanForAge | null;
   basis: AgeBasis | null;
   changed: boolean;
@@ -379,8 +382,8 @@ export interface FeedAlert {
 
 /**
  * Nail-paint colour marker for a pup's name (pups are named after the colour
- * painted on their nails). WhatsApp gets an emoji heart, the email a coloured
- * dot. Names with no colour in them get a bat.
+ * painted on their nails). Used for the coloured dot in the email. The emoji
+ * are kept for other uses but NOT put in the WhatsApp share text (see below).
  */
 const NAIL_COLOURS: { match: RegExp; emoji: string; css: string }[] = [
   { match: /glitter\s*green/i, emoji: '💚✨', css: '#2e9e4f' },
@@ -430,7 +433,24 @@ function describe(p: FeedPlanForAge): string {
 function describeShort(p: FeedPlanForAge): string {
   if (p.weaned) return 'weaned, no milk';
   const sameAll = p.schedule.every((v) => v === p.schedule[0]);
-  return `${p.dailyMl} mL/day → ${sameAll ? `${p.schedule[0]} mL × ${p.feedsPerDay}` : p.schedule.join(' / ') + ' mL'}`;
+  return `${p.dailyMl} mL/day: ${sameAll ? `${p.schedule[0]} mL × ${p.feedsPerDay}` : p.schedule.join(' / ') + ' mL'}`;
+}
+
+/** Chart age in words, e.g. 66 -> "9 weeks 3 days". */
+export function ageWords(days: number): string {
+  const w = Math.floor(days / 7);
+  const d = days % 7;
+  const wk = w === 1 ? '1 week' : `${w} weeks`;
+  const dy = d === 1 ? '1 day' : `${d} days`;
+  if (w === 0) return dy;
+  return d === 0 ? wk : `${wk} ${dy}`;
+}
+
+function sexWord(sex?: string | null): string {
+  if (!sex) return '';
+  if (/^f/i.test(sex)) return ' · girl';
+  if (/^m/i.test(sex)) return ' · boy';
+  return '';
 }
 
 function fmtDate(iso: string): string {
@@ -453,10 +473,10 @@ export function buildFeedAlert(
   const today = sydneyDate(now);
   const lines: AlertLine[] = animals.map((a) => {
     const basis = resolveAge(a, today);
-    if (!basis) return { name: a.name, orgAnimalId: a.orgAnimalId, today: null, basis: null, changed: false };
+    if (!basis) return { name: a.name, orgAnimalId: a.orgAnimalId, sex: a.sex, today: null, basis: null, changed: false };
     const t = feedPlanForAge(basis.ageDays, formula);
     const y = feedPlanForAge(basis.ageDays - 1, formula);
-    return { name: a.name, orgAnimalId: a.orgAnimalId, today: t, basis, changed: plansDiffer(t, y) || !!t.milestone };
+    return { name: a.name, orgAnimalId: a.orgAnimalId, sex: a.sex, today: t, basis, changed: plansDiffer(t, y) || !!t.milestone };
   });
   const changed = lines.filter((l) => l.changed);
   const anyChanged = changed.length > 0;
@@ -483,15 +503,17 @@ export function buildFeedAlert(
   const milkLines = lines.filter((l) => l.today && !l.today.weaned);
   const feedCounts = new Set(milkLines.map((l) => l.today!.feedsPerDay));
   const sharedTimes = feedCounts.size === 1 ? FEED_TIMES[[...feedCounts][0]] : undefined;
-  const waLines: string[] = [`🦇 *Flying-fox feeds ${nice}*`, `_${FORMULA_LABEL[formula]}_`];
-  if (sharedTimes) waLines.push(`⏰ ${sharedTimes.split(', ').join(' · ')}`);
+  // No emoji in the WhatsApp text: WhatsApp Desktop turns emoji from share links
+  // into question-mark boxes (seen 10 Dec 2026). Plain symbols like · and → are safe.
+  const waLines: string[] = [`*Flying-fox feeds · ${nice}*`, `_${FORMULA_LABEL[formula]}_`];
+  if (sharedTimes) waLines.push(`Feeds at ${sharedTimes.split(', ').join(' · ')}`);
   waLines.push('');
   for (const l of lines) {
     const id = l.orgAnimalId ? ` (${l.orgAnimalId.replace(/^.*-(\d+)$/, '$1')})` : '';
     if (!l.today) {
       textLines.push(`${l.name}${id}: no forearm or date of birth recorded, can't work out age.`);
       htmlRows.push(`<tr><td>${nailDot(l.name)}<b>${l.name}</b>${id}</td><td colspan="2">No forearm or date of birth recorded, can't work out age.</td></tr>`);
-      waLines.push(`${nailColour(l.name).emoji} *${l.name}*: no forearm or date of birth recorded, check WildTrack360`);
+      waLines.push(`*${l.name}*: no forearm or date of birth recorded, check WildTrack360`);
       continue;
     }
     const p = l.today;
@@ -509,9 +531,10 @@ export function buildFeedAlert(
     textLines.push(`   ${ageNote}`);
     if (p.milestone) textLines.push(`   Chart note: ${p.milestone}`);
     const waTimes = p.weaned || sharedTimes ? '' : times;
-    waLines.push(`${nailColour(l.name).emoji} *${l.name}* · day ${p.ageDays}${l.changed ? '  🔺 _changed_' : ''}`);
-    waLines.push(`      ${describeShort(p)}${waTimes}`);
-    if (p.milestone) waLines.push(`      📌 ${p.milestone}`);
+    if (waLines[waLines.length - 1] !== '') waLines.push('');
+    waLines.push(`*${l.name}* · ${ageWords(p.ageDays)} old${sexWord(l.sex)}${l.changed ? ' · _changed_' : ''}`);
+    waLines.push(`→ ${describeShort(p)}${waTimes}`);
+    if (p.milestone) waLines.push(`→ _${p.milestone}_`);
     htmlRows.push(
       `<tr style="${l.changed ? 'background:#fff7d6' : ''}"><td>${nailDot(l.name)}<b>${l.name}</b>${id}${l.changed ? ' <span style="color:#b45309">changed</span>' : ''}</td><td>day ${p.ageDays}</td><td>${describe(p)}${p.weaned ? '' : `<br><span style="color:#666">${times.replace(' at ', '')}</span>`}<br><span style="color:#666;font-size:12px">${ageNote}</span>${p.milestone ? `<br><i>Chart note: ${p.milestone}</i>` : ''}</td></tr>`
     );
@@ -528,7 +551,7 @@ export function buildFeedAlert(
   const footer =
     'These are milk-for-age volumes. Newly arrived pups are fed for their weight until settled, and should be on milk-for-age by the end of their second week in care (Manual 3.026). The chart is a guide only: offer, never force.';
 
-  if (recipe) waLines.push('', `🍼 *Make up for today* (${Math.round(totalToday)} mL): ${goatRecipeFor(Math.ceil(totalToday))}`);
+  if (recipe) waLines.push('', `*Make up for today* (${Math.round(totalToday)} mL): ${goatRecipeFor(Math.ceil(totalToday))}`);
   waLines.push('', '_Chart is a guide only: offer, never force._');
   const whatsappText = waLines.join('\n');
   const whatsappUrl = whatsappShareUrl(whatsappText);
