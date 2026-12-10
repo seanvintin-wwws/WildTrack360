@@ -377,6 +377,39 @@ export interface FeedAlert {
   whatsappUrl: string;
 }
 
+/**
+ * Nail-paint colour marker for a pup's name (pups are named after the colour
+ * painted on their nails). WhatsApp gets an emoji heart, the email a coloured
+ * dot. Names with no colour in them get a bat.
+ */
+const NAIL_COLOURS: { match: RegExp; emoji: string; css: string }[] = [
+  { match: /glitter\s*green/i, emoji: '💚✨', css: '#2e9e4f' },
+  { match: /light\s*blue/i, emoji: '🩵', css: '#7cc7f0' },
+  { match: /blue/i, emoji: '💙', css: '#2f6fd6' },
+  { match: /green/i, emoji: '💚', css: '#2e9e4f' },
+  { match: /pink/i, emoji: '🩷', css: '#f48fb1' },
+  { match: /orange/i, emoji: '🧡', css: '#f39c34' },
+  { match: /gr[ae]y/i, emoji: '🩶', css: '#9e9e9e' },
+  { match: /red/i, emoji: '❤️', css: '#e53935' },
+  { match: /yellow/i, emoji: '💛', css: '#f5c518' },
+  { match: /purple/i, emoji: '💜', css: '#8e44ad' },
+  { match: /white/i, emoji: '🤍', css: '#e0e0e0' },
+  { match: /black/i, emoji: '🖤', css: '#333333' },
+  { match: /brown/i, emoji: '🤎', css: '#8d6e63' },
+];
+
+export function nailColour(name: string): { emoji: string; css: string | null } {
+  const c = NAIL_COLOURS.find((x) => x.match.test(name));
+  return c ? { emoji: c.emoji, css: c.css } : { emoji: '🦇', css: null };
+}
+
+function nailDot(name: string): string {
+  const { css } = nailColour(name);
+  if (!css) return '';
+  const sparkle = /glitter/i.test(name) ? '✨' : '';
+  return `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${css};border:1px solid rgba(0,0,0,.15);margin-right:6px;vertical-align:middle"></span>${sparkle}`;
+}
+
 /** wa.me link that opens WhatsApp (phone or desktop) with the message filled in; the user picks the chat. */
 export function whatsappShareUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
@@ -392,6 +425,12 @@ function describe(p: FeedPlanForAge): string {
   const sameAll = p.schedule.every((v) => v === p.schedule[0]);
   const perFeed = sameAll ? `${p.schedule[0]} mL` : p.schedule.map((v) => `${v}`).join(' / ') + ' mL';
   return `${p.dailyMl} mL/day, ${p.feedsPerDay} feeds: ${perFeed}`;
+}
+
+function describeShort(p: FeedPlanForAge): string {
+  if (p.weaned) return 'weaned, no milk';
+  const sameAll = p.schedule.every((v) => v === p.schedule[0]);
+  return `${p.dailyMl} mL/day → ${sameAll ? `${p.schedule[0]} mL × ${p.feedsPerDay}` : p.schedule.join(' / ') + ' mL'}`;
 }
 
 function fmtDate(iso: string): string {
@@ -441,13 +480,18 @@ export function buildFeedAlert(
     '',
   ];
   const htmlRows: string[] = [];
-  const waLines: string[] = [`*Flying-fox feeds ${nice}* (${FORMULA_LABEL[formula]})`, ''];
+  const milkLines = lines.filter((l) => l.today && !l.today.weaned);
+  const feedCounts = new Set(milkLines.map((l) => l.today!.feedsPerDay));
+  const sharedTimes = feedCounts.size === 1 ? FEED_TIMES[[...feedCounts][0]] : undefined;
+  const waLines: string[] = [`🦇 *Flying-fox feeds ${nice}*`, `_${FORMULA_LABEL[formula]}_`];
+  if (sharedTimes) waLines.push(`⏰ ${sharedTimes.split(', ').join(' · ')}`);
+  waLines.push('');
   for (const l of lines) {
     const id = l.orgAnimalId ? ` (${l.orgAnimalId.replace(/^.*-(\d+)$/, '$1')})` : '';
     if (!l.today) {
       textLines.push(`${l.name}${id}: no forearm or date of birth recorded, can't work out age.`);
-      htmlRows.push(`<tr><td><b>${l.name}</b>${id}</td><td colspan="2">No forearm or date of birth recorded, can't work out age.</td></tr>`);
-      waLines.push(`*${l.name}*: no forearm or date of birth recorded, check WildTrack360`);
+      htmlRows.push(`<tr><td>${nailDot(l.name)}<b>${l.name}</b>${id}</td><td colspan="2">No forearm or date of birth recorded, can't work out age.</td></tr>`);
+      waLines.push(`${nailColour(l.name).emoji} *${l.name}*: no forearm or date of birth recorded, check WildTrack360`);
       continue;
     }
     const p = l.today;
@@ -464,10 +508,12 @@ export function buildFeedAlert(
         : 'No forearm recorded: age is from the date of birth in WildTrack360.';
     textLines.push(`   ${ageNote}`);
     if (p.milestone) textLines.push(`   Chart note: ${p.milestone}`);
-    waLines.push(`${l.changed ? '🔺 ' : ''}*${l.name}* (day ${p.ageDays}): ${describe(p)}${p.weaned ? '' : times}${l.changed ? ' _(changed)_' : ''}`);
-    if (p.milestone) waLines.push(`   Note: ${p.milestone}`);
+    const waTimes = p.weaned || sharedTimes ? '' : times;
+    waLines.push(`${nailColour(l.name).emoji} *${l.name}* · day ${p.ageDays}${l.changed ? '  🔺 _changed_' : ''}`);
+    waLines.push(`      ${describeShort(p)}${waTimes}`);
+    if (p.milestone) waLines.push(`      📌 ${p.milestone}`);
     htmlRows.push(
-      `<tr style="${l.changed ? 'background:#fff7d6' : ''}"><td><b>${l.name}</b>${id}${l.changed ? ' <span style="color:#b45309">changed</span>' : ''}</td><td>day ${p.ageDays}</td><td>${describe(p)}${p.weaned ? '' : `<br><span style="color:#666">${times.replace(' at ', '')}</span>`}<br><span style="color:#666;font-size:12px">${ageNote}</span>${p.milestone ? `<br><i>Chart note: ${p.milestone}</i>` : ''}</td></tr>`
+      `<tr style="${l.changed ? 'background:#fff7d6' : ''}"><td>${nailDot(l.name)}<b>${l.name}</b>${id}${l.changed ? ' <span style="color:#b45309">changed</span>' : ''}</td><td>day ${p.ageDays}</td><td>${describe(p)}${p.weaned ? '' : `<br><span style="color:#666">${times.replace(' at ', '')}</span>`}<br><span style="color:#666;font-size:12px">${ageNote}</span>${p.milestone ? `<br><i>Chart note: ${p.milestone}</i>` : ''}</td></tr>`
     );
   }
 
@@ -482,8 +528,8 @@ export function buildFeedAlert(
   const footer =
     'These are milk-for-age volumes. Newly arrived pups are fed for their weight until settled, and should be on milk-for-age by the end of their second week in care (Manual 3.026). The chart is a guide only: offer, never force.';
 
-  if (recipe) waLines.push('', recipe);
-  waLines.push('', 'Chart is a guide only: offer, never force.');
+  if (recipe) waLines.push('', `🍼 *Make up for today* (${Math.round(totalToday)} mL): ${goatRecipeFor(Math.ceil(totalToday))}`);
+  waLines.push('', '_Chart is a guide only: offer, never force._');
   const whatsappText = waLines.join('\n');
   const whatsappUrl = whatsappShareUrl(whatsappText);
 

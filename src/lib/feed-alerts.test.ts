@@ -3,6 +3,7 @@ import {
   PINSON_COWS_FEED_CHART,
   PINSON_FEED_CHART,
   ageForForearm,
+  nailColour,
   buildFeedAlert,
   feedPlanForAge,
   resolveAge,
@@ -163,11 +164,12 @@ describe('buildFeedAlert', () => {
 
   it('builds a one-tap WhatsApp share with the same volumes as the email', () => {
     const a = buildFeedAlert([pip, moss], now, 'goats-milk');
-    expect(a.whatsappText).toMatch(/^\*Flying-fox feeds Thu, 22 Oct\*/);
-    expect(a.whatsappText).toMatch(/🔺 \*Pip\* \(day 14\): 31 mL\/day, 5 feeds: 6 \/ 6 \/ 6 \/ 6 \/ 7 mL.*_\(changed\)_/);
-    expect(a.whatsappText).toMatch(/\*Moss\* \(day 17\): 33 mL\/day/);
-    expect(a.whatsappText).not.toMatch(/🔺 \*Moss\*/);
+    expect(a.whatsappText).toMatch(/^🦇 \*Flying-fox feeds Thu, 22 Oct\*/);
+    expect(a.whatsappText).toMatch(/\*Pip\* · day 14  🔺 _changed_\n {6}31 mL\/day → 6 \/ 6 \/ 6 \/ 6 \/ 7 mL/);
+    expect(a.whatsappText).toMatch(/\*Moss\* · day 17\n {6}33 mL\/day/);
+    expect(a.whatsappText).not.toMatch(/\*Moss\* · day 17  🔺/);
     expect(a.whatsappText).toMatch(/64 mL goat's milk \+ 2\.2 g Glucodin/);
+    expect(a.whatsappText).toMatch(/⏰ 7am · 11am · 3pm · 7pm · 11pm/);
     expect(a.whatsappUrl.startsWith('https://wa.me/?text=')).toBe(true);
     expect(decodeURIComponent(a.whatsappUrl.slice('https://wa.me/?text='.length))).toBe(a.whatsappText);
     expect(a.html).toContain(`href="${a.whatsappUrl}"`);
@@ -221,5 +223,17 @@ describe('Sydney time helpers', () => {
   });
   it('and 20:00 UTC is 6am in June (AEST)', () => {
     expect(sydneyHour(new Date('2027-06-10T20:10:00.000Z'))).toBe(6);
+  });
+});
+
+describe('nailColour', () => {
+  it('maps nail-paint names to a colour marker', () => {
+    expect(nailColour('Glitter Green').emoji).toBe('💚✨');
+    expect(nailColour('Green').emoji).toBe('💚');
+    expect(nailColour('Light Blue').emoji).toBe('🩵');
+    expect(nailColour('Pink').emoji).toBe('🩷');
+    expect(nailColour('Orange').emoji).toBe('🧡');
+    expect(nailColour('Grey').emoji).toBe('🩶');
+    expect(nailColour('Moss')).toEqual({ emoji: '🦇', css: null });
   });
 });
