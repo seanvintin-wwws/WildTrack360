@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Loader2, Maximize2, Minimize2, Send, ShieldCheck, X } from 'lucide-react';
@@ -318,7 +319,16 @@ function WallyPromptExample({
   );
 }
 
+/** Screens kept free of floating buttons, which would sit on top of Save. */
+const HIDDEN_ON = [/^\/weigh-in/, /^\/my-animals/, /\/handover$/];
+
 export function WallyAssistant() {
+  const pathname = usePathname();
+  if (HIDDEN_ON.some((route) => route.test(pathname))) return null;
+  return <WallyAssistantPanel />;
+}
+
+function WallyAssistantPanel() {
   const { isSignedIn, isLoaded } = useUser();
   const { organization } = useOrganization();
   const [mode, setMode] = useState<AssistantMode>('closed');

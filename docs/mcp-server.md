@@ -33,7 +33,9 @@ The server cannot be exercised against a local checkout without real Clerk keys,
 | `whoami` | any member | Authenticated user, their organisations, and role in the active org. Call first to orient. |
 | `list_animals` | role-scoped | Animals visible to your role (admins/all-coordinators see the org; coordinators see assigned species groups + own; carers see own). Filters: species, status, search, limit. |
 | `get_animal` | role-scoped | Full detail for one animal (by internal ID or org animal ID) with its 20 most recent care records. |
-| `create_care_record` | animal access | The only write: add a FEEDING / MEDICAL / BEHAVIOR / LOCATION / WEIGHT / RELEASE / OTHER record to an animal you can access. Audit-logged. |
+| `list_weigh_ins` | role-scoped | Animals in care you can weigh, longest since the last weigh-in first, with last weight and forearm. |
+| `record_weigh_ins` | own animals / edit access | Record weight and forearm for several animals. Returns a preview with warnings until called with `confirmed: true`; saves all or nothing; safe to retry. Audit-logged. |
+| `create_care_record` | animal access | Add a FEEDING / MEDICAL / BEHAVIOR / LOCATION / WEIGHT / RELEASE / OTHER record to an animal you can access. Audit-logged. |
 | `list_carers` | coordinator+ | Carer roster with contact, licence, and specialty details. |
 | `list_species` | any member | Species configured for the organisation. |
 | `run_report_query` | coordinator+ | Run read-only QL reporting queries (counts, sums, group-bys, trends) via the same safe engine as the report workbench — allowlisted sources/fields, tenant-scoped, no SQL from input. |

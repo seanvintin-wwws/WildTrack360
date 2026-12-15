@@ -179,6 +179,13 @@ export function GrowthTab({
         wfaAgainst={CURVE_NAME[effective]}
         dateOfBirth={dateOfBirth}
         onDelete={handleDelete}
+        onEdited={(updated) =>
+          setMeasurements((prev) =>
+            prev
+              .map((m) => (m.id === updated.id ? updated : m))
+              .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+          )
+        }
       />
 
       {/* Add measurement form */}

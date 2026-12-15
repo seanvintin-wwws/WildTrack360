@@ -9,7 +9,9 @@ export type WorkspaceNavigationIcon =
   | 'forms'
   | 'organisation'
   | 'tools'
-  | 'community';
+  | 'community'
+  | 'weigh-in'
+  | 'records';
 
 export type WorkspaceNavigationItem = {
   id: WorkspaceNavigationIcon;
@@ -19,16 +21,18 @@ export type WorkspaceNavigationItem = {
   icon: WorkspaceNavigationIcon;
 };
 
+// Carers get three things first: their animals, weighing, and everything else.
+// The feed roster is still under Care Tools.
 const CARER_NAVIGATION: WorkspaceNavigationItem[] = [
-  { id: 'dashboard', label: 'Dashboard', mobileLabel: 'Home', href: '/', icon: 'dashboard' },
-  { id: 'animals', label: 'My Animals', mobileLabel: 'Animals', href: '/animals', icon: 'animals' },
   {
-    id: 'feed',
-    label: 'Feed Roster',
-    mobileLabel: 'Feed',
-    href: '/tools/feed-roster',
-    icon: 'feed',
+    id: 'animals',
+    label: 'My Animals',
+    mobileLabel: 'My animals',
+    href: '/my-animals',
+    icon: 'animals',
   },
+  { id: 'weigh-in', label: 'Weigh-in', mobileLabel: 'Weigh-in', href: '/weigh-in', icon: 'weigh-in' },
+  { id: 'records', label: 'Records', mobileLabel: 'Records', href: '/animals', icon: 'records' },
   { id: 'forms', label: 'Forms', mobileLabel: 'Forms', href: '/forms', icon: 'forms' },
   { id: 'tools', label: 'Care Tools', mobileLabel: 'Tools', href: '/tools', icon: 'tools' },
   {
@@ -43,6 +47,7 @@ const CARER_NAVIGATION: WorkspaceNavigationItem[] = [
 const COORDINATOR_NAVIGATION: WorkspaceNavigationItem[] = [
   { id: 'dashboard', label: 'Dashboard', mobileLabel: 'Home', href: '/', icon: 'dashboard' },
   { id: 'animals', label: 'Animals', mobileLabel: 'Animals', href: '/animals', icon: 'animals' },
+  { id: 'weigh-in', label: 'Weigh-in', mobileLabel: 'Weigh-in', href: '/weigh-in', icon: 'weigh-in' },
   {
     id: 'calls',
     label: 'Call Logs',
@@ -75,9 +80,19 @@ const COORDINATOR_NAVIGATION: WorkspaceNavigationItem[] = [
   },
 ];
 
-const WORKSPACE_PREFIXES = ['/animals', '/compliance', '/admin', '/tools', '/forms', '/community'];
+const WORKSPACE_PREFIXES = [
+  '/animals',
+  '/my-animals',
+  '/weigh-in',
+  '/compliance',
+  '/admin',
+  '/tools',
+  '/forms',
+  '/community',
+];
 const PRINT_ROUTE_PATTERNS = [
   /\/print(?:\/|$)/,
+  /\/handover(?:\/|$)/,
   /\/receipt(?:\/|$)/,
   /\/statements\/view(?:\/|$)/,
   /\/preserved-specimens\/[^/]+\/label(?:\/|$)/,

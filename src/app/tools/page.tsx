@@ -1,13 +1,27 @@
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Bird, PawPrint, ArrowRight, Utensils, BarChart3, ArrowLeft, TrendingUp } from 'lucide-react';
+import { Bird, PawPrint, ArrowRight, Utensils, BarChart3, ArrowLeft, TrendingUp, Scale, Heart } from 'lucide-react';
 
 export const metadata = {
   title: 'Tools — WildTrack360',
 };
 
 const tools = [
+  {
+    href: '/weigh-in',
+    title: 'Weigh-in',
+    description:
+      'Type or say the weight and forearm for every animal on one screen. It asks you to double-check anything that looks odd.',
+    icon: Scale,
+  },
+  {
+    href: '/my-animals',
+    title: 'My Animals (simple view)',
+    description:
+      'What carers see: just their own animals in large text, with buttons to weigh, add a note or hand over.',
+    icon: Heart,
+  },
   {
     href: '/tools/reporting',
     title: 'Custom Reporting',

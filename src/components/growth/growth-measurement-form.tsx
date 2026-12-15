@@ -78,6 +78,14 @@ export function GrowthMeasurementForm({
   });
 
   async function onSubmit(data: FormValues) {
+    if (relevantFields.every((field) => !(data[field as keyof FormValues] as string)?.trim())) {
+      toast({
+        title: "Nothing to save",
+        description: "Enter a weight or at least one measurement.",
+        variant: "destructive",
+      });
+      return;
+    }
     setIsSubmitting(true);
     try {
       const body: Record<string, unknown> = {
