@@ -16,7 +16,7 @@ import {
 import { AnimalDot } from '@/components/animal-dot';
 import { SpeechButton } from '@/components/speech-button';
 import { useToast } from '@/hooks/use-toast';
-import { preparePhotoForUpload, readUploadError } from '@/lib/upload-client';
+import { PHOTO_ACCEPT, preparePhotoForUpload, readUploadError } from '@/lib/upload-client';
 import { getUserFriendlyErrorMessage } from '@/lib/user-friendly-error';
 import { agoWords, calendarDaysBetween } from '@/lib/weigh-in';
 
@@ -207,7 +207,7 @@ export default function MyAnimalsClient({
       <input
         ref={photoInput}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept={PHOTO_ACCEPT}
         className="hidden"
         aria-label="Choose a photo"
         onChange={(e) => {
