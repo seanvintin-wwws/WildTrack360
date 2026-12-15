@@ -191,24 +191,26 @@ describe('buildFeedAlert', () => {
     expect(a.text).toMatch(/64 mL goat's milk \+ 2\.2 g Glucodin \+ 0\.6 mL Troy\/Vetsense calcium syrup/);
   });
 
-  it('tells carers to start soft (steamed, not pureed) apple when the forearm reaches about 105 mm', () => {
-    // 105 mm is day 45 on Pinson's chart (Wombaroo prints its apple step at 105 mm).
-    expect(ageForForearm(105).ageDays).toBe(45);
-    expect(feedPlanForAge(45, 'goats-milk').milestone).toMatch(/steamed or microwaved until soft.*cool.*not pureed/);
-    expect(feedPlanForAge(45, 'biolac').milestone).toMatch(/steamed or microwaved until soft/);
-    // Made-up intake: 86 mm on 8 Nov = day 25.
+  it("starts fruit on Pinson's day 49, with the shelter's soft-cooked apple instructions", () => {
+    for (const formula of ['goats-milk', 'biolac'] as const) {
+      expect(feedPlanForAge(49, formula).milestone).toMatch(/^Introduce fruit.*apple.*steamed or microwaved until soft.*cool/);
+      for (let day = 29; day <= 69; day++) {
+        if (day !== 49) expect(feedPlanForAge(day, formula).milestone ?? '').not.toMatch(/apple|fruit/i);
+      }
+    }
+    // Intake 86 mm on 8 Nov = day 25, so day 49 falls on 2 Dec.
     const fern = {
       name: 'Fern',
       orgAnimalId: 'TEST-0003',
       dateOfBirth: null,
       measurements: [{ date: new Date('2026-11-08T03:45:00.000Z'), armLengthMm: 86 }],
     };
-    const on = buildFeedAlert([fern], new Date('2026-11-27T20:00:00.000Z'), 'goats-milk');
-    expect(on.lines[0].today?.ageDays).toBe(45);
+    const on = buildFeedAlert([fern], new Date('2026-12-01T20:00:00.000Z'), 'goats-milk');
+    expect(on.lines[0].today?.ageDays).toBe(49);
     expect(on.lines[0].changed).toBe(true); // the note alone triggers the email
-    expect(on.text).toMatch(/Chart note: Forearm about 105 mm: start offering apple, steamed or microwaved/);
+    expect(on.text).toMatch(/Chart note: Introduce fruit, starting with apple\. Offer it steamed or microwaved/);
     expect(on.html).toMatch(/steamed or microwaved until soft/);
-    const dayBefore = buildFeedAlert([fern], new Date('2026-11-26T20:00:00.000Z'), 'goats-milk');
+    const dayBefore = buildFeedAlert([fern], new Date('2026-11-30T20:00:00.000Z'), 'goats-milk');
     expect(dayBefore.text).not.toMatch(/apple/);
   });
 
