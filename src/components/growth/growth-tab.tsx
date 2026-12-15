@@ -12,13 +12,13 @@ import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { GrowthChartMetric } from "./growth-chart";
 import { PINSON_CHART_SOURCE, pinsonAgesSpecies, pinsonReference } from "@/lib/pinson-ghff-chart";
-import {
-  WOMBAROO_CHART_SOURCE,
-  wombarooChartAppliesTo,
-  wombarooReference,
-} from "@/lib/wombaroo-ghff-chart";
+import { wombarooChartFor } from "@/lib/wombaroo-charts";
+import { isGouldsWattledBat } from "@/lib/goulds-wattled-bat-chart";
+import { type ReferenceRow, referenceForSex } from "@/lib/growth-comparison";
+import { GouldsWattledBatStages } from "./goulds-wattled-bat-stages";
+import { differenceInDays } from "date-fns";
 
-/** Chart to compare against. Pinson and Wombaroo cover Grey-headed only. */
+/** Chart to compare against. Pinson covers Grey-headed only; Wombaroo also Gould's Wattled Bat. */
 type CompareAgainst = "pinson" | "wombaroo" | "deeca";
 const CURVE_NAME: Record<CompareAgainst, string> = {
   pinson: "Pinson chart",
@@ -46,10 +46,14 @@ export function GrowthTab({
   const { toast } = useToast();
   // Default to Pinson for Grey-headed (the shelter feeds goat's milk on
   // Pinson's chart); every other species uses its stored (DEECA) reference.
-  const chartsApply = pinsonAgesSpecies(animal.species) && wombarooChartAppliesTo(animal.species);
+  const pinsonApplies = pinsonAgesSpecies(animal.species);
+  const wombaroo = useMemo(() => wombarooChartFor(animal.species), [animal.species]);
   const [compareAgainst, setCompareAgainst] = useState<CompareAgainst>("pinson");
   const [metric, setMetric] = useState<GrowthChartMetric>("weightGrams");
-  const effective: CompareAgainst = chartsApply ? compareAgainst : "deeca";
+  const effective: CompareAgainst =
+    (compareAgainst === "pinson" && !pinsonApplies) || (compareAgainst === "wombaroo" && !wombaroo)
+      ? "deeca"
+      : compareAgainst;
 
   const deecaSource = useMemo(() => {
     const sources = new Set(
@@ -65,15 +69,15 @@ export function GrowthTab({
       effective === "pinson"
         ? pinsonReference()
         : effective === "wombaroo"
-          ? wombarooReference()
+          ? wombaroo!.reference
           : referenceData,
-    [effective, referenceData]
+    [effective, referenceData, wombaroo]
   );
   const chartSource =
     effective === "pinson"
       ? PINSON_CHART_SOURCE
       : effective === "wombaroo"
-        ? WOMBAROO_CHART_SOURCE
+        ? wombaroo!.source
         : deecaSource;
 
   // Fetch reference data for this species
@@ -81,12 +85,12 @@ export function GrowthTab({
     async function fetchReferenceData() {
       if (!animal.species) return;
       try {
-        const sex = animal.sex || "Female";
+        // Fetch both sexes: an animal of unknown sex still needs a curve.
         const res = await fetch(
-          `/api/growth-references?speciesName=${encodeURIComponent(animal.species)}&sex=${encodeURIComponent(sex)}`
+          `/api/growth-references?speciesName=${encodeURIComponent(animal.species.trim().replace(/[‘’]/g, "'"))}`
         );
         if (res.ok) {
-          const data = await res.json();
+          const data = referenceForSex((await res.json()) as ReferenceRow[], animal.sex ?? null);
           setReferenceData(data);
           setHasReferenceData(data.length > 0);
         }
@@ -159,10 +163,10 @@ export function GrowthTab({
                 <TabsTrigger value="armLengthMm">Forearm</TabsTrigger>
               </TabsList>
             </Tabs>
-            {chartsApply && (
-              <Tabs value={compareAgainst} onValueChange={(v) => setCompareAgainst(v as CompareAgainst)}>
+            {wombaroo && (
+              <Tabs value={effective} onValueChange={(v) => setCompareAgainst(v as CompareAgainst)}>
                 <TabsList>
-                  <TabsTrigger value="pinson">Pinson</TabsTrigger>
+                  {pinsonApplies && <TabsTrigger value="pinson">Pinson</TabsTrigger>}
                   <TabsTrigger value="wombaroo">Wombaroo</TabsTrigger>
                   <TabsTrigger value="deeca">DEECA</TabsTrigger>
                 </TabsList>
@@ -171,6 +175,14 @@ export function GrowthTab({
           </div>
         }
       />
+
+      {isGouldsWattledBat(animal.species) && (
+        <GouldsWattledBatStages
+          ageDays={
+            dateOfBirth && animal.status === "IN_CARE" ? differenceInDays(new Date(), dateOfBirth) : null
+          }
+        />
+      )}
 
       {/* Growth history table */}
       <GrowthHistoryTable

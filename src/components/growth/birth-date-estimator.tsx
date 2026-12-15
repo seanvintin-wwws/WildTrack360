@@ -24,6 +24,7 @@ import {
 } from "@/lib/growth-utils";
 import type { Animal } from "@/lib/types";
 import { birthDateReference, pinsonAgesSpecies } from "@/lib/pinson-ghff-chart";
+import { GOULDS_ADULT_FOREARM_MM, ageingMeasurements, isGouldsWattledBat } from "@/lib/goulds-wattled-bat-chart";
 
 interface BirthDateEstimatorProps {
   animal: Animal;
@@ -49,7 +50,11 @@ export function BirthDateEstimator({
   // Determine species subtype from reference data to decide which fields to show
   const hasWingData = referenceData.some((r) => r.wingLengthMm != null);
   const speciesSubtype = hasWingData ? "Bat" : null;
-  const relevantFields = getRelevantFields(speciesSubtype);
+  // Only offer measurements this species' chart can actually age from.
+  const ageingReference = birthDateReference(animal.species, referenceData);
+  const relevantFields = getRelevantFields(speciesSubtype).filter((field) =>
+    ageingReference.some((r) => r[field] != null)
+  );
 
   function handleEstimate() {
     const measurements: Partial<Record<MeasurementField, number>> = {};
@@ -70,8 +75,8 @@ export function BirthDateEstimator({
     }
 
     const estimation = estimateBirthDate(
-      birthDateReference(animal.species, referenceData),
-      measurements,
+      ageingReference,
+      ageingMeasurements(animal.species, measurements),
       measurementDate
     );
 
@@ -137,7 +142,9 @@ export function BirthDateEstimator({
           This animal has no date of birth. Enter measurements to estimate it
           {pinsonAgesSpecies(animal.species)
             ? " using Pinson's chart (Flying-fox Manual v4), the same chart the feed emails use. Only forearm and weight are used."
-            : ` using ${animal.species} growth reference data.`}
+            : isGouldsWattledBat(animal.species)
+              ? ` using DEECA Table 7.9. Age comes from the forearm if you enter one, otherwise weight. Adults also have forearms of ${GOULDS_ADULT_FOREARM_MM.min}–${GOULDS_ADULT_FOREARM_MM.max} mm, so check the finger joints first if it is ${GOULDS_ADULT_FOREARM_MM.min} mm or more.`
+              : ` using ${animal.species} growth reference data.`}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

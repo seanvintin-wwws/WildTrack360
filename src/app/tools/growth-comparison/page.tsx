@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma';
 import { getAuthorisedSpecies, getUserRole } from '@/lib/rbac';
 import { Button } from '@/components/ui/button';
 import type { ComparisonAnimal, ReferenceRow } from '@/lib/growth-comparison';
+import { GOULDS_WATTLED_BAT } from '@/lib/goulds-wattled-bat-chart';
 import GrowthComparisonClient from './growth-comparison-client';
 
 export const metadata = {
@@ -68,7 +69,9 @@ export default async function GrowthComparisonPage() {
     select: { speciesName: true },
   });
   const refNameFor = (species: string) =>
-    referenceSpecies.find((r) => r.speciesName.toLowerCase() === species.toLowerCase())
+    referenceSpecies.find(
+      (r) => r.speciesName.toLowerCase() === species.trim().replace(/[‘’]/g, "'").toLowerCase()
+    )
       ?.speciesName ?? null;
 
   const bySpecies: Record<string, ComparisonAnimal[]> = {};
@@ -89,6 +92,10 @@ export default async function GrowthComparisonPage() {
       })),
     });
   }
+
+  // Always listed, so its chart and stages can be read before one comes in.
+  const gouldsName = refNameFor(GOULDS_WATTLED_BAT);
+  if (gouldsName) bySpecies[gouldsName] ??= [];
 
   const speciesNames = Object.keys(bySpecies).sort();
   const referenceRows = speciesNames.length
@@ -120,7 +127,9 @@ export default async function GrowthComparisonPage() {
   const inCareCount = (s: string) =>
     bySpecies[s].filter((a) => a.status === 'IN_CARE').length;
   const defaultSpecies =
-    [...speciesNames].sort((a, b) => inCareCount(b) - inCareCount(a))[0] ?? null;
+    [...speciesNames].sort(
+      (a, b) => inCareCount(b) - inCareCount(a) || bySpecies[b].length - bySpecies[a].length
+    )[0] ?? null;
 
   return (
     <div className="container mx-auto p-4 sm:p-6 space-y-6">
