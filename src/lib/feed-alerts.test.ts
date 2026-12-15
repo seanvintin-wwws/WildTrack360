@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { nailColour } from './nail-colours';
 import {
   PINSON_COWS_FEED_CHART,
   PINSON_FEED_CHART,
   ageForForearm,
-  nailColour,
   ageWords,
   buildFeedAlert,
   feedPlanForAge,

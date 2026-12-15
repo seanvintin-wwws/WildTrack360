@@ -55,22 +55,8 @@ import {
 } from "@/lib/wombaroo-ghff-chart";
 import { PINSON_CHART_SOURCE, pinsonReference } from "@/lib/pinson-ghff-chart";
 import { interpolateValue, type GrowthReferencePoint } from "@/lib/growth-utils";
+import { seriesColours } from "@/lib/nail-colours";
 
-/**
- * Distinct, colour-blind-friendly hues (same set as the cohort chart), kept
- * clear of the green/amber/red used for status so a line colour is never read
- * as a judgement on that animal.
- */
-const SERIES_COLOURS = [
-  "#1f77b4",
-  "#8c564b",
-  "#9467bd",
-  "#17becf",
-  "#e377c2",
-  "#7f7f7f",
-  "#2ca02c",
-  "#bcbd22",
-];
 const EXPECTED_COLOUR = "#8b938d";
 const WOMBAROO_COLOUR = "#5f9a6e";
 const PINSON_COLOUR = "#b07a3f";
@@ -138,6 +124,11 @@ export default function GrowthComparisonClient({
     return new Set((inCare.length > 0 ? inCare : initial).map((a) => a.id));
   });
 
+  // "In care" also hides everyone else from the tick list; "All" brings them back.
+  const [inCareOnly, setInCareOnly] = useState(() =>
+    (defaultSpecies ? animalsBySpecies[defaultSpecies] ?? [] : []).some((a) => a.status === "IN_CARE")
+  );
+
   const animals = useMemo(
     () => (species ? animalsBySpecies[species] ?? [] : []),
     [animalsBySpecies, species]
@@ -154,9 +145,11 @@ export default function GrowthComparisonClient({
   const chartsApply = wombarooChartAppliesTo(species);
   const effectiveCompare: CompareAgainst = chartsApply ? compareAgainst : "deeca";
 
+  const colours = useMemo(() => seriesColours(animals), [animals]);
+
   const prepared = useMemo(
     () =>
-      animals.map((a, i) => {
+      animals.map((a) => {
         const ref =
           effectiveCompare === "pinson"
             ? pinsonReference()
@@ -166,13 +159,13 @@ export default function GrowthComparisonClient({
         const birth = resolveBirthDate(a, ref);
         return {
           animal: a,
-          colour: SERIES_COLOURS[i % SERIES_COLOURS.length],
+          colour: colours.get(a.id)!,
           ref,
           birth,
           summary: summariseAnimal(a, ref, todayDate),
         };
       }),
-    [animals, referenceRows, todayDate, effectiveCompare]
+    [animals, colours, referenceRows, todayDate, effectiveCompare]
   );
 
   const { rows, plotted, expectedKeys } = useMemo(() => {
@@ -268,6 +261,7 @@ export default function GrowthComparisonClient({
     const list = animalsBySpecies[s] ?? [];
     const inCare = list.filter((a) => a.status === "IN_CARE");
     setSelected(new Set((inCare.length > 0 ? inCare : list).map((a) => a.id)));
+    setInCareOnly(inCare.length > 0);
   };
 
   const toggle = (id: string, on: boolean) =>
@@ -412,16 +406,20 @@ export default function GrowthComparisonClient({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setSelected(new Set(animals.map((a) => a.id)))}
+                onClick={() => {
+                  setSelected(new Set(animals.map((a) => a.id)));
+                  setInCareOnly(false);
+                }}
               >
                 All
               </Button>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  setSelected(new Set(animals.filter((a) => a.status === "IN_CARE").map((a) => a.id)))
-                }
+                onClick={() => {
+                  setSelected(new Set(animals.filter((a) => a.status === "IN_CARE").map((a) => a.id)));
+                  setInCareOnly(true);
+                }}
               >
                 In care
               </Button>
@@ -431,7 +429,7 @@ export default function GrowthComparisonClient({
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            {prepared.map((p) => (
+            {prepared.filter((p) => !inCareOnly || p.animal.status === "IN_CARE").map((p) => (
               <label
                 key={p.animal.id}
                 className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm hover:bg-muted"

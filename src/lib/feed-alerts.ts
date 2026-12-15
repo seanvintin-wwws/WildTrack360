@@ -21,6 +21,7 @@
  * date of birth, and the email says so.
  */
 
+import { nailColour } from './nail-colours';
 import { PINSON_GHFF_CHART } from './pinson-ghff-chart';
 
 export type AlertFormula = 'goats-milk' | 'biolac';
@@ -380,32 +381,6 @@ export interface FeedAlert {
   whatsappUrl: string;
   /** WildTrack360 page showing whatsappText with a Copy button (keeps emoji intact). */
   shareUrl: string;
-}
-
-/**
- * Nail-paint colour marker for a pup's name (pups are named after the colour
- * painted on their nails). Used for the coloured dot in the email. The emoji
- * are kept for other uses but NOT put in the WhatsApp share text (see below).
- */
-const NAIL_COLOURS: { match: RegExp; emoji: string; css: string }[] = [
-  { match: /glitter\s*green/i, emoji: '💚✨', css: '#2e9e4f' },
-  { match: /light\s*blue/i, emoji: '🩵', css: '#7cc7f0' },
-  { match: /blue/i, emoji: '💙', css: '#2f6fd6' },
-  { match: /green/i, emoji: '💚', css: '#2e9e4f' },
-  { match: /pink/i, emoji: '🩷', css: '#f48fb1' },
-  { match: /orange/i, emoji: '🧡', css: '#f39c34' },
-  { match: /gr[ae]y/i, emoji: '🩶', css: '#9e9e9e' },
-  { match: /red/i, emoji: '❤️', css: '#e53935' },
-  { match: /yellow/i, emoji: '💛', css: '#f5c518' },
-  { match: /purple/i, emoji: '💜', css: '#8e44ad' },
-  { match: /white/i, emoji: '🤍', css: '#e0e0e0' },
-  { match: /black/i, emoji: '🖤', css: '#333333' },
-  { match: /brown/i, emoji: '🤎', css: '#8d6e63' },
-];
-
-export function nailColour(name: string): { emoji: string; css: string | null } {
-  const c = NAIL_COLOURS.find((x) => x.match.test(name));
-  return c ? { emoji: c.emoji, css: c.css } : { emoji: '🦇', css: null };
 }
 
 function nailDot(name: string): string {
