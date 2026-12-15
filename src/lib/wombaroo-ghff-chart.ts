@@ -13,9 +13,10 @@
  *
  * The feed column is mL per day of Wombaroo Flying Fox Milk Replacer only. It
  * must not be applied to goat's milk, cow's milk or Biolac. Wombaroo's notes:
- * 5 feeds per day from day 2, 4 feeds per day from day 28, introduce pureed
- * apple at day 44, diced fruit with High Protein Supplement at day 56, start
- * weaning at day 66 (milk volume then depends on fruit eaten).
+ * 5 feeds per day from day 2, 4 feeds per day from day 28, introduce diced
+ * fruit with High Protein Supplement at day 56, start weaning at day 66 (milk
+ * volume then depends on fruit eaten). Figures and notes checked against the
+ * chart revised 2026.
  *
  * Replaces an earlier version taken from Bat Rescue Inc's Orphan Training
  * Manual (2021) p.60. That version had the same weights but forearms 1-4 mm
