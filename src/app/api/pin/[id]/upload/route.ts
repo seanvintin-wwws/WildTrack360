@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSessionForPublicAccess } from '@/lib/pindrop';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { uploadToS3 } from '@/lib/s3';
 import { prisma } from '@/lib/prisma';
 import { nanoid } from 'nanoid';
 import { route } from '@/lib/openapi/route';
@@ -10,20 +10,6 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_PHOTOS_PER_SESSION = 5;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 const ALLOWED_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif']);
-
-function getS3Client() {
-  const accessKeyId = process.env.S3_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY;
-  if (!accessKeyId || !secretAccessKey) {
-    throw new Error('S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be configured');
-  }
-  return new S3Client({
-    region: process.env.S3_REGION || 'ap-southeast-2',
-    endpoint: process.env.S3_ENDPOINT || undefined,
-    credentials: { accessKeyId, secretAccessKey },
-    forcePathStyle: !!process.env.S3_ENDPOINT,
-  });
-}
 
 export const POST = route(uploadPinPhotoContract, async ({ query, params, request }) => {
   const { id: sessionId } = params;
@@ -61,13 +47,7 @@ export const POST = route(uploadPinPhotoContract, async ({ query, params, reques
   const buffer = Buffer.from(await file.arrayBuffer());
 
   try {
-    const s3 = getS3Client();
-    await s3.send(new PutObjectCommand({
-      Bucket: process.env.S3_BUCKET_NAME!,
-      Key: key,
-      Body: buffer,
-      ContentType: file.type,
-    }));
+    await uploadToS3(buffer, key, file.type);
   } catch (error) {
     console.error('Photo upload error:', error);
     return NextResponse.json({ error: 'Upload failed. Please try again.' }, { status: 500 });

@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import type { Photo } from "@prisma/client";
+import { preparePhotoForUpload, readUploadError } from "@/lib/upload-client";
 
 interface ImageUploadDialogProps {
   isOpen: boolean;
@@ -73,7 +74,7 @@ export default function ImageUploadDialog({
 
     try {
       const formData = new FormData();
-      formData.append("file", selectedFile);
+      formData.append("file", await preparePhotoForUpload(selectedFile));
       formData.append("animalId", animalId);
       formData.append("description", description);
 
@@ -83,8 +84,7 @@ export default function ImageUploadDialog({
       });
 
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Upload failed");
+        throw new Error(await readUploadError(response, "Upload failed. Please try again."));
       }
 
       const photo: Photo = await response.json();
@@ -133,7 +133,7 @@ export default function ImageUploadDialog({
               disabled={isUploading}
               required
             />
-            <p className="text-xs text-muted-foreground">Max 10MB. JPEG, PNG, WebP, or GIF.</p>
+            <p className="text-xs text-muted-foreground">Large phone photos are made smaller automatically.</p>
           </div>
 
           {preview && (

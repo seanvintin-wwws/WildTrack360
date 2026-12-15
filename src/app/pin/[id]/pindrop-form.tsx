@@ -4,6 +4,7 @@ import React, { useState, useCallback, useRef } from 'react';
 import { GoogleMap, Marker, useJsApiLoader } from '@react-google-maps/api';
 import { MapPin, Crosshair, Upload, X, Loader2, Map, Satellite } from 'lucide-react';
 import { useUserLocation } from '@/hooks/use-user-location';
+import { preparePhotoForUpload, readUploadError } from '@/lib/upload-client';
 import { getUserFriendlyErrorMessage } from '@/lib/user-friendly-error';
 
 interface PindropFormProps {
@@ -14,7 +15,6 @@ interface PindropFormProps {
 }
 
 const MAX_PHOTOS = 5;
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 const MAPS_LIBRARIES: ('places')[] = ['places'];
 
@@ -137,24 +137,18 @@ export function PindropForm({ sessionId, token, initialPhone = '', initialName =
         setError('Only image files are allowed.');
         continue;
       }
-      if (file.size > MAX_FILE_SIZE) {
-        setError('Each photo must be under 10MB.');
-        continue;
-      }
-
-      const formData = new FormData();
-      formData.append('file', file);
 
       try {
+        const formData = new FormData();
+        formData.append('file', await preparePhotoForUpload(file));
         const res = await fetch(`/api/pin/${sessionId}/upload?t=${token}`, {
           method: 'POST',
           body: formData,
         });
         if (!res.ok) {
-          const data = await res.json();
           setError(
             getUserFriendlyErrorMessage(
-              data.error,
+              await readUploadError(res, "We couldn't upload the photo. Please try again."),
               "We couldn't upload the photo. Please try again."
             )
           );
@@ -162,8 +156,8 @@ export function PindropForm({ sessionId, token, initialPhone = '', initialName =
         }
         const data = await res.json();
         setPhotos((prev) => [...prev, { url: data.url, name: file.name }]);
-      } catch {
-        setError('Upload failed. Please try again.');
+      } catch (error) {
+        setError(getUserFriendlyErrorMessage(error, 'Upload failed. Please try again.'));
       }
     }
 

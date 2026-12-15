@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/clerk-server'
 import { randomUUID } from 'node:crypto'
-import { uploadToS3, deleteObjectFromS3 } from '@/lib/s3'
+import { uploadToS3, deleteObjectFromS3, StorageNotConfiguredError } from '@/lib/s3'
 import { prisma } from '@/lib/prisma'
 import { getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
@@ -78,6 +78,9 @@ export const POST = route(uploadPhotoContract, async ({ request }) => {
     return { data: photo, status: 201 as const }
   } catch (error) {
     console.error('Upload error:', error)
+    if (error instanceof StorageNotConfiguredError) {
+      return NextResponse.json({ error: 'File storage has not been set up yet. Please tell your administrator.' }, { status: 503 })
+    }
     return NextResponse.json({ error: 'Upload failed. Please try again.' }, { status: 500 })
   }
 })

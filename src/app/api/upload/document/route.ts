@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/clerk-server'
 import { randomUUID } from 'node:crypto'
-import { uploadToS3 } from '@/lib/s3'
+import { uploadToS3, StorageNotConfiguredError } from '@/lib/s3'
 import { getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { route } from '@/lib/openapi/route'
@@ -47,6 +47,9 @@ export const POST = route(uploadDocumentContract, async ({ request }) => {
     return { data: { key: s3Key, fileName: file.name }, status: 201 as const }
   } catch (error) {
     console.error('Document upload error:', error)
+    if (error instanceof StorageNotConfiguredError) {
+      return NextResponse.json({ error: 'File storage has not been set up yet. Please tell your administrator.' }, { status: 503 })
+    }
     return NextResponse.json({ error: 'Upload failed. Please try again.' }, { status: 500 })
   }
 })

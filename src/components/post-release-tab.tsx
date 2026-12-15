@@ -26,6 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Binoculars, Plus, Trash2, MapPin, Camera, X } from "lucide-react";
 import type { PostReleaseMonitoring } from "@/lib/types";
 import { getPhotoUrl } from "@/lib/photo-url";
+import { preparePhotoForUpload, readUploadError } from "@/lib/upload-client";
 import { LocationPicker } from "@/components/location-picker";
 
 interface PostReleaseTabProps {
@@ -124,9 +125,9 @@ export function PostReleaseTab({
     const keys: string[] = [];
     for (const file of photoFiles) {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", await preparePhotoForUpload(file));
       const res = await fetch("/api/upload/image", { method: "POST", body: formData });
-      if (!res.ok) throw new Error("Photo upload failed");
+      if (!res.ok) throw new Error(await readUploadError(res, "Photo upload failed"));
       const { url } = await res.json();
       keys.push(url);
     }

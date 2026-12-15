@@ -9,11 +9,22 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from '@/components/ui/carousel';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from './ui/alert-dialog';
 import { Button } from './ui/button';
 import { Camera, Loader2, PlusCircle, Trash2 } from 'lucide-react';
 import type { Photo } from '@prisma/client';
 import ImageUploadDialog from './image-upload-dialog';
 import { getPhotoUrl } from '@/lib/photo-url';
+import { readUploadError } from '@/lib/upload-client';
 import { useToast } from '@/hooks/use-toast';
 
 interface PhotoGalleryProps {
@@ -32,6 +43,7 @@ export default function PhotoGallery({
   const [photos, setPhotos] = useState<Photo[]>(initialPhotos);
   const [isUploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
+  const [photoToDelete, setPhotoToDelete] = useState<Photo | null>(null);
   const { toast } = useToast();
 
   const handleAddPhoto = (photo: Photo) => {
@@ -43,8 +55,7 @@ export default function PhotoGallery({
     try {
       const response = await fetch(`/api/photos/delete/${photoId}`, { method: 'DELETE' });
       if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to delete photo');
+        throw new Error(await readUploadError(response, 'Failed to delete photo'));
       }
       setPhotos(prev => prev.filter(p => p.id !== photoId));
       toast({
@@ -88,7 +99,7 @@ export default function PhotoGallery({
                        <img
                         src={getPhotoUrl(photo.url) || ''}
                         alt={photo.description}
-                        className="w-full h-auto max-h-[400px] object-cover"
+                        className="w-full h-auto max-h-[480px] object-contain bg-muted"
                       />
                       {canManagePhotos && (
                         <Button
@@ -97,7 +108,7 @@ export default function PhotoGallery({
                           className="absolute top-2 right-2 h-8 w-8"
                           aria-label="Delete photo"
                           disabled={deletingPhotoId === photo.id}
-                          onClick={() => handleDeletePhoto(photo.id)}
+                          onClick={() => setPhotoToDelete(photo)}
                         >
                           {deletingPhotoId === photo.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -108,7 +119,7 @@ export default function PhotoGallery({
                       )}
                     </div>
                     <div className="mt-2 text-sm text-muted-foreground">
-                        <p className="font-semibold">{new Date(photo.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                        <p className="font-semibold">{new Date(photo.date).toLocaleDateString('en-AU', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
                         <p>{photo.description}</p>
                     </div>
                   </div>
@@ -130,6 +141,20 @@ export default function PhotoGallery({
         onPhotoAdd={handleAddPhoto}
         animalId={animalId}
       />
+      <AlertDialog open={!!photoToDelete} onOpenChange={(open) => { if (!open) setPhotoToDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this photo?</AlertDialogTitle>
+            <AlertDialogDescription>It will be removed for good. This can&apos;t be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep photo</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (photoToDelete) void handleDeletePhoto(photoToDelete.id); }}>
+              Delete photo
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
