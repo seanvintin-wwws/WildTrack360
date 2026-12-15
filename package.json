@@ -93,6 +93,7 @@
     "@types/archiver": "^7.0.0",
     "@types/nprogress": "^0.2.3",
     "@uiw/react-codemirror": "^4.25.10",
+    "@vercel/blob": "^2.9.0",
     "ai": "^6.0.194",
     "archiver": "^7.0.1",
     "class-variance-authority": "^0.7.1",

@@ -1,28 +1,88 @@
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3'
-
-const s3Client = new S3Client({
-  region: process.env.S3_REGION || 'us-east-1',
-  credentials: {
-    accessKeyId: process.env.S3_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY!,
-  },
-})
-
-const BUCKET_NAME = process.env.S3_BUCKET_NAME || 'wildtrack360'
+import { del, get, put } from '@vercel/blob'
 
 /**
- * Upload a file to S3 as a **private** object (no public access).
- * Returns the S3 key (NOT a public URL). All reads go through the
- * authenticated proxy at /api/photos/serve/[...key].
+ * Private file storage for photos and documents.
+ *
+ * Two backends sit behind the same functions:
+ *  - Amazon S3 (or anything S3-compatible), used when S3_ACCESS_KEY_ID and
+ *    S3_SECRET_ACCESS_KEY are set.
+ *  - Vercel Blob, used otherwise when a private Blob store is connected to the
+ *    project (BLOB_STORE_ID, or BLOB_READ_WRITE_TOKEN outside Vercel).
+ *
+ * Objects are always private. The database holds the key, never a URL, and all
+ * reads go through the authenticated proxy at /api/photos/serve.
+ */
+export type StorageBackend = 's3' | 'blob'
+
+export function getStorageBackend(): StorageBackend | null {
+  if (process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY) return 's3'
+  if (process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN) return 'blob'
+  return null
+}
+
+export function isStorageConfigured(): boolean {
+  return getStorageBackend() !== null
+}
+
+export class StorageNotConfiguredError extends Error {
+  constructor() {
+    super('File storage is not configured: connect a Vercel Blob store or set the S3 credentials')
+    this.name = 'StorageNotConfiguredError'
+  }
+}
+
+/** Named like the S3 error so callers can treat both backends the same way. */
+export class ObjectNotFoundError extends Error {
+  constructor(key: string) {
+    super(`Object not found: ${key}`)
+    this.name = 'NoSuchKey'
+  }
+}
+
+function requireBackend(): StorageBackend {
+  const backend = getStorageBackend()
+  if (!backend) throw new StorageNotConfiguredError()
+  return backend
+}
+
+let cachedS3Client: S3Client | null = null
+
+function getS3Client(): S3Client {
+  cachedS3Client ??= new S3Client({
+    region: process.env.S3_REGION || 'us-east-1',
+    endpoint: process.env.S3_ENDPOINT || undefined,
+    forcePathStyle: !!process.env.S3_ENDPOINT,
+    credentials: {
+      accessKeyId: process.env.S3_ACCESS_KEY_ID!,
+      secretAccessKey: process.env.S3_SECRET_ACCESS_KEY!,
+    },
+  })
+  return cachedS3Client
+}
+
+function getBucketName(): string {
+  return process.env.S3_BUCKET_NAME || 'wildtrack360'
+}
+
+/**
+ * Store a file as a **private** object (no public access).
+ * Returns the storage key (NOT a public URL).
  */
 export async function uploadToS3(
   buffer: Buffer,
   key: string,
   contentType: string
 ): Promise<string> {
-  await s3Client.send(
+  if (requireBackend() === 'blob') {
+    // addRandomSuffix must stay off: the key we save has to match the object.
+    await put(key, buffer, { access: 'private', contentType, addRandomSuffix: false })
+    return key
+  }
+
+  await getS3Client().send(
     new PutObjectCommand({
-      Bucket: BUCKET_NAME,
+      Bucket: getBucketName(),
       Key: key,
       Body: buffer,
       ContentType: contentType,
@@ -34,16 +94,25 @@ export async function uploadToS3(
 }
 
 /**
- * Fetch a private object from S3. Returns the body as a Buffer and content type.
+ * Fetch a private object. Returns the body as a Buffer and its content type.
  * Used by the /api/photos proxy route after org-level auth.
  */
 export async function getObjectFromS3(key: string): Promise<{
   body: Buffer
   contentType: string
 }> {
-  const response = await s3Client.send(
+  if (requireBackend() === 'blob') {
+    const result = await get(key, { access: 'private' })
+    if (!result || result.statusCode !== 200) throw new ObjectNotFoundError(key)
+    return {
+      body: Buffer.from(await new Response(result.stream).arrayBuffer()),
+      contentType: result.blob.contentType || 'application/octet-stream',
+    }
+  }
+
+  const response = await getS3Client().send(
     new GetObjectCommand({
-      Bucket: BUCKET_NAME,
+      Bucket: getBucketName(),
       Key: key,
     })
   )
@@ -57,24 +126,27 @@ export async function getObjectFromS3(key: string): Promise<{
 }
 
 /**
- * Delete a private object from S3.
+ * Delete a private object. Deleting something already gone is not an error.
  */
 export async function deleteObjectFromS3(key: string): Promise<void> {
-  await s3Client.send(
+  if (requireBackend() === 'blob') {
+    await del(key)
+    return
+  }
+
+  await getS3Client().send(
     new DeleteObjectCommand({
-      Bucket: BUCKET_NAME,
+      Bucket: getBucketName(),
       Key: key,
     })
   )
 }
 
 /**
- * Extract the orgId from an S3 key.
+ * Extract the orgId from a storage key.
  * Keys follow either: orgs/{orgId}/... or pindrop/{orgId}/...
  */
 export function extractOrgIdFromKey(key: string): string | null {
   const match = key.match(/^(?:orgs|pindrop)\/([^/]+)\//)
   return match ? match[1] : null
 }
-
-export { s3Client, BUCKET_NAME }

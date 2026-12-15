@@ -97,6 +97,7 @@ type CreateAnimalData = {
 };
 import { LocationPicker } from "@/components/location-picker"
 import { getPhotoUrl } from "@/lib/photo-url"
+import { preparePhotoForUpload, readUploadError } from "@/lib/upload-client"
 import { getCurrentJurisdiction } from '@/lib/config'
 import {
   NSW_SEX,
@@ -509,11 +510,10 @@ export function AddAnimalDialog({
     setIsUploadingPhoto(true)
     try {
       const formData = new FormData()
-      formData.append('file', selectedPhoto)
+      formData.append('file', await preparePhotoForUpload(selectedPhoto))
       const res = await fetch('/api/upload/image', { method: 'POST', body: formData })
       if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.error || 'Photo upload failed')
+        throw new Error(await readUploadError(res, 'Photo upload failed'))
       }
       const { url } = await res.json()
       return url
@@ -853,7 +853,7 @@ export function AddAnimalDialog({
                 >
                   <Camera className="h-8 w-8 text-muted-foreground/50 mb-2" />
                   <p className="text-sm text-muted-foreground">Click to upload a photo</p>
-                  <p className="text-xs text-muted-foreground/70 mt-1">JPEG, PNG, WebP, or GIF (max 10MB)</p>
+                  <p className="text-xs text-muted-foreground/70 mt-1">Large phone photos are made smaller automatically</p>
                 </div>
               )}
               <input

@@ -132,7 +132,9 @@ NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/
 # Database
 DATABASE_URL=postgresql://postgres:password@localhost:5432/wildtrack360?schema=public
 
-# Optional: S3 photo/document storage
+# Photo/document storage. On Vercel, connect a private Blob store to the project
+# (Storage > Create > Blob) and nothing is needed here. Elsewhere, set S3 keys;
+# when they are set they take priority over Blob.
 S3_ACCESS_KEY_ID=...
 S3_SECRET_ACCESS_KEY=...
 S3_REGION=ap-southeast-2
