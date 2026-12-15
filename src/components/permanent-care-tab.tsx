@@ -27,7 +27,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { FileText, Plus, CheckCircle, XCircle, Send, Upload, AlertTriangle, ExternalLink, X } from "lucide-react";
 import type { PermanentCareApplication } from "@/lib/types";
 import { getPhotoUrl } from "@/lib/photo-url";
-import { readUploadError } from "@/lib/upload-client";
+import { uploadPdf } from "@/lib/upload-client";
 import { AddressAutocomplete, type AddressDetails } from "@/components/address-autocomplete";
 
 interface PermanentCareTabProps {
@@ -234,19 +234,9 @@ export function PermanentCareTab({
     }
 
     setIsUploading(true);
-    const formData = new FormData();
-    formData.append("file", file);
 
     try {
-      const res = await fetch("/api/upload/document", {
-        method: "POST",
-        body: formData,
-      });
-      if (!res.ok) {
-        throw new Error(await readUploadError(res, "Upload failed"));
-      }
-      const data = await res.json();
-      const s3Key = data.key;
+      const s3Key = await uploadPdf(file);
 
       if (appId) {
         // Update existing draft application

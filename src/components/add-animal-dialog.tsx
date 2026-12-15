@@ -97,7 +97,7 @@ type CreateAnimalData = {
 };
 import { LocationPicker } from "@/components/location-picker"
 import { getPhotoUrl } from "@/lib/photo-url"
-import { preparePhotoForUpload, readUploadError } from "@/lib/upload-client"
+import { PHOTO_ACCEPT, preparePhotoForUpload, readPreview, readUploadError } from "@/lib/upload-client"
 import { getCurrentJurisdiction } from '@/lib/config'
 import {
   NSW_SEX,
@@ -224,6 +224,7 @@ export function AddAnimalDialog({
   // The raw S3 key for the existing photo (separate from the display URL)
   const [existingPhotoKey, setExistingPhotoKey] = React.useState<string | null>(null)
   const [isUploadingPhoto, setIsUploadingPhoto] = React.useState(false)
+  const [isPreparingPhoto, setIsPreparingPhoto] = React.useState(false)
   const photoInputRef = React.useRef<HTMLInputElement>(null)
   const [locationData, setLocationData] = React.useState<{
     // Nullable: with the map gone there is no default position, and an unset
@@ -488,13 +489,26 @@ export function AddAnimalDialog({
   }, [locationData, form]);
 
 
-  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target
+    const file = input.files?.[0]
     if (!file) return
-    setSelectedPhoto(file)
-    const reader = new FileReader()
-    reader.onloadend = () => setPhotoPreview(reader.result as string)
-    reader.readAsDataURL(file)
+    setIsPreparingPhoto(true)
+    try {
+      const ready = await preparePhotoForUpload(file)
+      const image = await readPreview(ready)
+      setSelectedPhoto(ready)
+      setPhotoPreview(image)
+    } catch (error) {
+      toast({
+        title: "Photo not added",
+        description: error instanceof Error ? error.message : "Please try another photo.",
+        variant: "destructive",
+      })
+    } finally {
+      input.value = ''
+      setIsPreparingPhoto(false)
+    }
   }
 
   const handleRemovePhoto = () => {
@@ -510,7 +524,7 @@ export function AddAnimalDialog({
     setIsUploadingPhoto(true)
     try {
       const formData = new FormData()
-      formData.append('file', await preparePhotoForUpload(selectedPhoto))
+      formData.append('file', selectedPhoto)
       const res = await fetch('/api/upload/image', { method: 'POST', body: formData })
       if (!res.ok) {
         throw new Error(await readUploadError(res, 'Photo upload failed'))
@@ -852,14 +866,14 @@ export function AddAnimalDialog({
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); photoInputRef.current?.click() } }}
                 >
                   <Camera className="h-8 w-8 text-muted-foreground/50 mb-2" />
-                  <p className="text-sm text-muted-foreground">Click to upload a photo</p>
-                  <p className="text-xs text-muted-foreground/70 mt-1">Large phone photos are made smaller automatically</p>
+                  <p className="text-sm text-muted-foreground">{isPreparingPhoto ? 'Getting your photo ready...' : 'Click to upload a photo'}</p>
+                  <p className="text-xs text-muted-foreground/70 mt-1">Any size is fine. Big photos are made smaller for you.</p>
                 </div>
               )}
               <input
                 ref={photoInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
+                accept={PHOTO_ACCEPT}
                 className="hidden"
                 onChange={handlePhotoSelect}
               />
@@ -1488,7 +1502,7 @@ export function AddAnimalDialog({
                   Release Animal
                 </Button>
               )}
-              <Button type="submit" disabled={isLoading || isUploadingPhoto}>
+              <Button type="submit" disabled={isLoading || isUploadingPhoto || isPreparingPhoto}>
                 {(isLoading || isUploadingPhoto) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {isUploadingPhoto
                   ? 'Uploading Photo...'

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { put, get, del, send } = vi.hoisted(() => ({ put: vi.fn(), get: vi.fn(), del: vi.fn(), send: vi.fn() }))
-vi.mock('@vercel/blob', () => ({ put, get, del }))
+const { put, get, del, send, issueSignedToken, presignUrl } = vi.hoisted(() => ({
+  put: vi.fn(), get: vi.fn(), del: vi.fn(), send: vi.fn(), issueSignedToken: vi.fn(), presignUrl: vi.fn(),
+}))
+vi.mock('@vercel/blob', () => ({ put, get, del, issueSignedToken, presignUrl }))
 vi.mock('@aws-sdk/client-s3', () => {
   class Command { constructor(public input: unknown) {} }
   return {
@@ -13,7 +15,7 @@ vi.mock('@aws-sdk/client-s3', () => {
 })
 
 import {
-  deleteObjectFromS3, extractOrgIdFromKey, getObjectFromS3, getStorageBackend, isStorageConfigured, uploadToS3,
+  createDirectUploadUrl, deleteObjectFromS3, extractOrgIdFromKey, getObjectFromS3, getStorageBackend, isStorageConfigured, uploadToS3,
 } from './s3'
 
 const KEY = 'orgs/org_1/animals/a1/photo.jpg'
@@ -68,6 +70,23 @@ describe('file storage', () => {
     vi.stubEnv('BLOB_STORE_ID', 'store_1')
     await deleteObjectFromS3(KEY)
     expect(del).toHaveBeenCalledWith(KEY)
+  })
+
+  it('makes an upload link that only fits one file, type and size', async () => {
+    vi.stubEnv('BLOB_STORE_ID', 'store_1')
+    issueSignedToken.mockResolvedValue({ delegationToken: 'd', clientSigningToken: 'c' })
+    presignUrl.mockResolvedValue({ presignedUrl: 'https://link' })
+    expect(await createDirectUploadUrl('orgs/o/documents/r.pdf', 'application/pdf', 5000)).toBe('https://link')
+    expect(issueSignedToken).toHaveBeenCalledWith(expect.objectContaining({
+      pathname: 'orgs/o/documents/r.pdf', operations: ['put'], allowedContentTypes: ['application/pdf'], maximumSizeInBytes: 5000,
+    }))
+    expect(presignUrl.mock.calls[0][1]).toMatchObject({ operation: 'put', access: 'private', allowOverwrite: false })
+  })
+
+  it('has no upload link on S3, which does not need one', async () => {
+    vi.stubEnv('S3_ACCESS_KEY_ID', 'id')
+    vi.stubEnv('S3_SECRET_ACCESS_KEY', 'secret')
+    expect(await createDirectUploadUrl('k', 'application/pdf', 5000)).toBeNull()
   })
 
   it('finds the organisation in a key', () => {

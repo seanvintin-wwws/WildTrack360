@@ -31,6 +31,27 @@ export const uploadDocumentContract = defineContract({
   successStatus: 201,
 });
 
+export const uploadDocumentLinkContract = defineContract({
+  method: 'post',
+  path: '/api/upload/document/link',
+  summary: 'Get a one-time link for sending a large PDF straight to storage',
+  tags: ['Upload'],
+  security: 'clerkSession',
+  request: {
+    body: z.object({
+      fileName: z.string().trim().min(1).max(255),
+      size: z.number().int().positive(),
+    }),
+  },
+  responses: {
+    201: {
+      description: 'Storage key and upload link. uploadUrl is null when the ordinary upload route should be used.',
+      schema: z.object({ key: z.string(), fileName: z.string(), uploadUrl: z.string().nullable() }),
+    },
+  },
+  successStatus: 201,
+});
+
 export const uploadImageContract = defineContract({
   method: 'post',
   path: '/api/upload/image',

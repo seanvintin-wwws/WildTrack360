@@ -26,7 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Binoculars, Plus, Trash2, MapPin, Camera, X } from "lucide-react";
 import type { PostReleaseMonitoring } from "@/lib/types";
 import { getPhotoUrl } from "@/lib/photo-url";
-import { preparePhotoForUpload, readUploadError } from "@/lib/upload-client";
+import { PHOTO_ACCEPT, preparePhotoForUpload, readPreview, readUploadError } from "@/lib/upload-client";
 import { LocationPicker } from "@/components/location-picker";
 
 interface PostReleaseTabProps {
@@ -84,6 +84,7 @@ export function PostReleaseTab({
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
+  const [isPreparingPhotos, setIsPreparingPhotos] = useState(false);
 
   const resetForm = () => {
     setForm({
@@ -99,21 +100,30 @@ export function PostReleaseTab({
     setPhotoPreviews([]);
   };
 
-  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
 
-    setPhotoFiles((prev) => [...prev, ...files]);
-    files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPhotoPreviews((prev) => [...prev, reader.result as string]);
-      };
-      reader.readAsDataURL(file);
-    });
-
     // Reset input so the same file can be selected again
     if (photoInputRef.current) photoInputRef.current.value = "";
+
+    setIsPreparingPhotos(true);
+    // One at a time: several full-size photos at once can exhaust a phone's memory.
+    for (const file of files) {
+      try {
+        const ready = await preparePhotoForUpload(file);
+        const image = await readPreview(ready);
+        setPhotoFiles((prev) => [...prev, ready]);
+        setPhotoPreviews((prev) => [...prev, image]);
+      } catch (error) {
+        toast({
+          variant: "destructive",
+          title: "Photo not added",
+          description: error instanceof Error ? error.message : "Please try another photo.",
+        });
+      }
+    }
+    setIsPreparingPhotos(false);
   };
 
   const removePhoto = (index: number) => {
@@ -125,7 +135,7 @@ export function PostReleaseTab({
     const keys: string[] = [];
     for (const file of photoFiles) {
       const formData = new FormData();
-      formData.append("file", await preparePhotoForUpload(file));
+      formData.append("file", file);
       const res = await fetch("/api/upload/image", { method: "POST", body: formData });
       if (!res.ok) throw new Error(await readUploadError(res, "Photo upload failed"));
       const { url } = await res.json();
@@ -453,7 +463,7 @@ export function PostReleaseTab({
                 <input
                   ref={photoInputRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  accept={PHOTO_ACCEPT}
                   multiple
                   className="hidden"
                   onChange={handlePhotoSelect}
@@ -474,9 +484,11 @@ export function PostReleaseTab({
             </Button>
             <Button
               onClick={handleCreate}
-              disabled={isSubmitting || !form.date || !form.notes}
+              disabled={isSubmitting || isPreparingPhotos || !form.date || !form.notes}
             >
-              {isUploadingPhotos
+              {isPreparingPhotos
+                ? "Getting photos ready..."
+                : isUploadingPhotos
                 ? "Uploading photos..."
                 : isSubmitting
                 ? "Saving..."

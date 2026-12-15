@@ -3584,6 +3584,36 @@
           "interOrgTransferReceived": {
             "type": "boolean"
           },
+          "vicAgeCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vicInjuryCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vicCauseCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vicFateCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vicFoundRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -3643,6 +3673,11 @@
           "outcomeReason",
           "sourceOrgAnimalId",
           "interOrgTransferReceived",
+          "vicAgeCode",
+          "vicInjuryCode",
+          "vicCauseCode",
+          "vicFateCode",
+          "vicFoundRef",
           "createdAt",
           "updatedAt",
           "clerkUserId",
@@ -14231,6 +14266,74 @@
                   "required": [
                     "key",
                     "fileName"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/upload/document/link": {
+      "post": {
+        "summary": "Get a one-time link for sending a large PDF straight to storage",
+        "tags": [
+          "Upload"
+        ],
+        "security": [
+          {
+            "clerkSession": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fileName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "size": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "fileName",
+                  "size"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Storage key and upload link. uploadUrl is null when the ordinary upload route should be used.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "fileName": {
+                      "type": "string"
+                    },
+                    "uploadUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "fileName",
+                    "uploadUrl"
                   ]
                 }
               }
