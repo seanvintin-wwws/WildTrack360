@@ -650,6 +650,34 @@ const littleRedFlyingFoxMale = weightAndArm(
   'DEECA Victorian Wildlife Rehabilitation Guidelines Part B Ch.4 Table 4.8 (2023)'
 );
 
+// ---------------------------------------------------------------------------
+// Gould's Wattled Bat - DEECA Part B Ch.7 Table 7.9. One table for both sexes.
+// ---------------------------------------------------------------------------
+const gouldsWattledBat = (['Female', 'Male'] as const).flatMap((sex) =>
+  weightAndArm(
+    "Gould's Wattled Bat",
+    sex,
+    [
+      // [ageDays, weightGrams, armLengthMm (forearm)]
+      [1, 3.0, 21.0],
+      [3, 3.5, 24.0],
+      [5, 4.0, 26.0],
+      [7, 4.5, 28.0],
+      [9, 5.2, 29.5],
+      [11, 5.9, 31.0],
+      [14, 7.0, 33.0],
+      [17, 8.5, 35.0],
+      [20, 10.0, 37.0],
+      [24, 11.7, 39.5],
+      [28, 13.1, 41.5],
+      [32, 14.1, 43.5],
+      [36, 14.5, 45.5],
+      [42, 15.0, 47.0],
+    ],
+    'DEECA Victorian Wildlife Rehabilitation Guidelines Part B Ch.7 Table 7.9 (2023)'
+  )
+);
+
 export const growthReferenceData: GrowthReferenceRow[] = [
   ...easternGreyKangarooFemale,
   ...easternGreyKangarooMale,
@@ -667,4 +695,5 @@ export const growthReferenceData: GrowthReferenceRow[] = [
   ...greyHeadedFlyingFoxMale,
   ...littleRedFlyingFoxFemale,
   ...littleRedFlyingFoxMale,
+  ...gouldsWattledBat,
 ];

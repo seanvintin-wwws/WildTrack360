@@ -17,6 +17,7 @@ import {
   interpolateWithinRange,
   getWFAStatus,
   gramsPerDaySincePrevious,
+  roundWeightDifference,
 } from "@/lib/growth-utils";
 import type { GrowthMeasurement } from "@prisma/client";
 
@@ -51,10 +52,12 @@ export function GrowthHistoryTable({
         ageDays != null ? interpolateWithinRange(referenceData, "weightGrams", ageDays) : null;
       const wfa =
         m.weightGrams != null && predicted != null
-          ? Math.round(m.weightGrams - predicted)
+          ? roundWeightDifference(m.weightGrams - predicted, predicted)
           : null;
       const wfaStatus =
-        wfa != null && predicted != null ? getWFAStatus(wfa, predicted) : "normal";
+        m.weightGrams != null && predicted != null
+          ? getWFAStatus(m.weightGrams - predicted, predicted)
+          : "normal";
 
       return { ...m, ageDays, predicted, wfa, wfaStatus, gpd: gpdById.get(m.id) ?? null };
     });
@@ -101,7 +104,7 @@ export function GrowthHistoryTable({
                 {row.ageDays != null ? `${row.ageDays}d` : "—"}
               </TableCell>
               <TableCell className="text-right">
-                {row.weightGrams != null ? Math.round(row.weightGrams) : "—"}
+                {row.weightGrams != null ? (row.weightGrams < 50 ? Math.round(row.weightGrams * 100) / 100 : Math.round(row.weightGrams)) : "—"}
               </TableCell>
               <TableCell className={`text-right font-medium ${wfaColors[row.wfaStatus as keyof typeof wfaColors]}`}>
                 {row.wfa != null

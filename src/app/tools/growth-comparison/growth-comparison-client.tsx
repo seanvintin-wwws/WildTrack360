@@ -48,12 +48,10 @@ import {
   sexCurvesIdentical,
   summariseAnimal,
 } from "@/lib/growth-comparison";
-import {
-  WOMBAROO_CHART_SOURCE,
-  wombarooChartAppliesTo,
-  wombarooReference,
-} from "@/lib/wombaroo-ghff-chart";
-import { PINSON_CHART_SOURCE, pinsonReference } from "@/lib/pinson-ghff-chart";
+import { wombarooChartFor } from "@/lib/wombaroo-charts";
+import { isGouldsWattledBat } from "@/lib/goulds-wattled-bat-chart";
+import { GouldsWattledBatStages } from "@/components/growth/goulds-wattled-bat-stages";
+import { PINSON_CHART_SOURCE, pinsonAgesSpecies, pinsonReference } from "@/lib/pinson-ghff-chart";
 import { interpolateValue, type GrowthReferencePoint } from "@/lib/growth-utils";
 import { seriesColours } from "@/lib/nail-colours";
 
@@ -141,9 +139,14 @@ export default function GrowthComparisonClient({
   const todayDate = useMemo(() => new Date(today), [today]);
 
   // Which curve the summary table (and estimated ages) compare against.
-  // Pinson and Wombaroo only cover Grey-headed; other species use DEECA.
-  const chartsApply = wombarooChartAppliesTo(species);
-  const effectiveCompare: CompareAgainst = chartsApply ? compareAgainst : "deeca";
+  // Pinson covers Grey-headed only, Wombaroo also Gould's Wattled Bat; every
+  // other species uses DEECA.
+  const pinsonApplies = pinsonAgesSpecies(species);
+  const wombaroo = useMemo(() => wombarooChartFor(species), [species]);
+  const effectiveCompare: CompareAgainst =
+    (compareAgainst === "pinson" && !pinsonApplies) || (compareAgainst === "wombaroo" && !wombaroo)
+      ? "deeca"
+      : compareAgainst;
 
   const colours = useMemo(() => seriesColours(animals), [animals]);
 
@@ -154,7 +157,7 @@ export default function GrowthComparisonClient({
           effectiveCompare === "pinson"
             ? pinsonReference()
             : effectiveCompare === "wombaroo"
-              ? wombarooReference()
+              ? wombaroo!.reference
               : referenceForSex(referenceRows, a.sex);
         const birth = resolveBirthDate(a, ref);
         return {
@@ -165,7 +168,7 @@ export default function GrowthComparisonClient({
           summary: summariseAnimal(a, ref, todayDate),
         };
       }),
-    [animals, colours, referenceRows, todayDate, effectiveCompare]
+    [animals, colours, referenceRows, todayDate, effectiveCompare, wombaroo]
   );
 
   const { rows, plotted, expectedKeys } = useMemo(() => {
@@ -188,6 +191,9 @@ export default function GrowthComparisonClient({
       }
     }
 
+    // With nothing plotted, show the whole chart.
+    if (visible.length === 0) maxAge = Math.max(0, ...referenceRows.map((r) => r.ageDays));
+
     const keys: { key: string; name: string; colour: string; dash: string }[] = [];
     if (showExpected && referenceRows.length > 0) {
       const sexes = oneCurve
@@ -207,14 +213,14 @@ export default function GrowthComparisonClient({
       }
     }
 
-    if (showWombaroo && wombarooChartAppliesTo(species)) {
+    if (showWombaroo && wombaroo) {
       keys.push({ key: "wombaroo", name: "Wombaroo chart", colour: WOMBAROO_COLOUR, dash: "2 3" });
-      for (const point of buildExpectedCurve(wombarooReference(), metric, maxAge)) {
+      for (const point of buildExpectedCurve(wombaroo.reference, metric, maxAge)) {
         at(point.ageDays).wombaroo = point.value;
       }
     }
 
-    if (showPinson && wombarooChartAppliesTo(species)) {
+    if (showPinson && pinsonApplies) {
       keys.push({ key: "pinson", name: "Pinson chart", colour: PINSON_COLOUR, dash: "10 3 2 3" });
       for (const point of buildExpectedCurve(pinsonReference(), metric, maxAge)) {
         at(point.ageDays).pinson = point.value;
@@ -228,7 +234,7 @@ export default function GrowthComparisonClient({
       key,
       ref:
         key === "wombaroo"
-          ? wombarooReference()
+          ? wombaroo!.reference
           : key === "pinson"
             ? pinsonReference()
             : referenceForSex(referenceRows, key === "expected_all" ? null : key.replace("expected_", "")),
@@ -251,7 +257,7 @@ export default function GrowthComparisonClient({
       plotted: visible,
       expectedKeys: keys,
     };
-  }, [prepared, selected, metric, showExpected, showWombaroo, showPinson, species, referenceRows, oneCurve]);
+  }, [prepared, selected, metric, showExpected, showWombaroo, showPinson, wombaroo, pinsonApplies, referenceRows, oneCurve]);
 
   const unit = COMPARISON_METRICS[metric].unit;
   const referenceSource = referenceRows.find((r) => r.reference)?.reference ?? null;
@@ -312,13 +318,13 @@ export default function GrowthComparisonClient({
             <Switch id="show-expected" checked={showExpected} onCheckedChange={setShowExpected} />
             <Label htmlFor="show-expected">DEECA expected</Label>
           </div>
-          {wombarooChartAppliesTo(species) && (
+          {wombaroo && (
             <div className="flex items-center gap-2">
               <Switch id="show-wombaroo" checked={showWombaroo} onCheckedChange={setShowWombaroo} />
               <Label htmlFor="show-wombaroo">Wombaroo chart</Label>
             </div>
           )}
-          {wombarooChartAppliesTo(species) && (
+          {pinsonApplies && (
             <div className="flex items-center gap-2">
               <Switch id="show-pinson" checked={showPinson} onCheckedChange={setShowPinson} />
               <Label htmlFor="show-pinson">Pinson chart</Label>
@@ -336,10 +342,13 @@ export default function GrowthComparisonClient({
             {referenceSource && showExpected && (
               <CardDescription>DEECA expected (grey dashes): {referenceSource}</CardDescription>
             )}
-            {showWombaroo && wombarooChartAppliesTo(species) && (
-              <CardDescription>Wombaroo chart (green dots): {WOMBAROO_CHART_SOURCE}</CardDescription>
+            {showWombaroo && wombaroo && (
+              <CardDescription>Wombaroo chart (green dots): {wombaroo.source}</CardDescription>
             )}
-            {showPinson && wombarooChartAppliesTo(species) && (
+            {isGouldsWattledBat(species) && showExpected && showWombaroo && (
+              <CardDescription>These two charts give the same figures, so their lines sit on top of each other.</CardDescription>
+            )}
+            {showPinson && pinsonApplies && (
               <CardDescription>Pinson chart (brown dash-dot): {PINSON_CHART_SOURCE}</CardDescription>
             )}
           </CardHeader>
@@ -455,16 +464,18 @@ export default function GrowthComparisonClient({
         </Card>
       </div>
 
+      {isGouldsWattledBat(species) && <GouldsWattledBatStages />}
+
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-base">Latest measurement vs expected</CardTitle>
-            {chartsApply && (
+            {wombaroo && (
               <div className="flex items-center gap-2">
                 <span className="text-sm text-muted-foreground">Compare against</span>
-                <Tabs value={compareAgainst} onValueChange={(v) => setCompareAgainst(v as CompareAgainst)}>
+                <Tabs value={effectiveCompare} onValueChange={(v) => setCompareAgainst(v as CompareAgainst)}>
                   <TabsList>
-                    <TabsTrigger value="pinson">Pinson</TabsTrigger>
+                    {pinsonApplies && <TabsTrigger value="pinson">Pinson</TabsTrigger>}
                     <TabsTrigger value="wombaroo">Wombaroo</TabsTrigger>
                     <TabsTrigger value="deeca">DEECA</TabsTrigger>
                   </TabsList>

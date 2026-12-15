@@ -8,10 +8,15 @@ const GrowthReferenceSchema = z
     sex: z.string().nullable(),
     ageDays: z.number(),
     weightGrams: z.number().nullable(),
-    headBodyLengthMm: z.number().nullable(),
+    headLengthMm: z.number().nullable(),
+    bodyLengthMm: z.number().nullable(),
+    armLengthMm: z.number().nullable(),
+    legLengthMm: z.number().nullable(),
     tailLengthMm: z.number().nullable(),
-    hindFootLengthMm: z.number().nullable(),
+    footLengthMm: z.number().nullable(),
     earLengthMm: z.number().nullable(),
+    wingLengthMm: z.number().nullable(),
+    reference: z.string().nullable(),
   })
   .passthrough()
   .openapi('GrowthReference');

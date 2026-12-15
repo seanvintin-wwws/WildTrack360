@@ -2909,7 +2909,25 @@
               "null"
             ]
           },
-          "headBodyLengthMm": {
+          "headLengthMm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "bodyLengthMm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "armLengthMm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "legLengthMm": {
             "type": [
               "number",
               "null"
@@ -2921,7 +2939,7 @@
               "null"
             ]
           },
-          "hindFootLengthMm": {
+          "footLengthMm": {
             "type": [
               "number",
               "null"
@@ -2932,6 +2950,18 @@
               "number",
               "null"
             ]
+          },
+          "wingLengthMm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2940,10 +2970,15 @@
           "sex",
           "ageDays",
           "weightGrams",
-          "headBodyLengthMm",
+          "headLengthMm",
+          "bodyLengthMm",
+          "armLengthMm",
+          "legLengthMm",
           "tailLengthMm",
-          "hindFootLengthMm",
-          "earLengthMm"
+          "footLengthMm",
+          "earLengthMm",
+          "wingLengthMm",
+          "reference"
         ],
         "additionalProperties": {}
       },

@@ -137,7 +137,22 @@ export function calculateWFA(
 ): number | null {
   const predicted = calculatePredictedWeight(referenceData, ageDays);
   if (predicted == null) return null;
-  return Math.round(actualWeightGrams - predicted);
+  return roundWeightDifference(actualWeightGrams - predicted, predicted);
+}
+
+/**
+ * Rounds a weight difference to whole grams, or to 0.1 g for an animal under
+ * 50 g. A whole gram is a third of a newborn microbat.
+ */
+export function roundWeightDifference(difference: number, expectedGrams: number): number {
+  const factor = expectedGrams < 50 ? 10 : 1;
+  return Math.round(difference * factor) / factor || 0;
+}
+
+/** Grams per day to 0.1 g, or to 0.01 g for an animal under 50 g. */
+export function roundGramsPerDay(gramsPerDay: number, weightGrams: number): number {
+  const factor = weightGrams < 50 ? 100 : 10;
+  return Math.round(gramsPerDay * factor) / factor || 0;
 }
 
 export interface BirthDateEstimate {
@@ -269,7 +284,7 @@ export function gramsPerDaySincePrevious(
       );
       out.set(
         m.id,
-        days > 0 ? Math.round(((m.weightGrams - prev.weightGrams) / days) * 10) / 10 : null
+        days > 0 ? roundGramsPerDay((m.weightGrams - prev.weightGrams) / days, m.weightGrams) : null
       );
     } else {
       out.set(m.id, null);

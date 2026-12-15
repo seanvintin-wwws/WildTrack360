@@ -24,6 +24,8 @@ import {
   interpolateAge,
   interpolateValue,
   getWFAStatus,
+  roundGramsPerDay,
+  roundWeightDifference,
 } from './growth-utils';
 
 export type ComparisonMetric = 'weightGrams' | 'armLengthMm';
@@ -255,7 +257,10 @@ export function calculateGPD(
   const days = daysBetween(new Date(from.date), new Date(latest.date));
   if (days <= 0) return null;
   const actual =
-    Math.round((((latest.weightGrams as number) - (from.weightGrams as number)) / days) * 10) / 10;
+    roundGramsPerDay(
+      ((latest.weightGrams as number) - (from.weightGrams as number)) / days,
+      latest.weightGrams as number
+    );
 
   let expected: number | null = null;
   if (birth) {
@@ -263,7 +268,7 @@ export function calculateGPD(
     const a1 = daysBetween(birth, new Date(latest.date));
     const w0 = interpolateValue(reference, 'weightGrams', a0);
     const w1 = interpolateValue(reference, 'weightGrams', a1);
-    if (w0 != null && w1 != null) expected = Math.round(((w1 - w0) / days) * 10) / 10;
+    if (w0 != null && w1 != null) expected = roundGramsPerDay((w1 - w0) / days, w1);
   }
   return { actual, expected, days, fromDate: from.date, toDate: latest.date };
 }
@@ -357,7 +362,7 @@ export function summariseAnimal(
     latestAgeDays,
     weight,
     forearm,
-    wfaGrams: weight ? Math.round(weight.difference) || 0 : null,
+    wfaGrams: weight ? roundWeightDifference(weight.difference, weight.expected) : null,
     gpd: calculateGPD(animal.measurements, birth.date, reference),
     status,
   };
