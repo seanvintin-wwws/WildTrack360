@@ -3,6 +3,7 @@ import { auth } from '@/lib/clerk-server';
 import { prisma } from '@/lib/prisma';
 import { currentFeed } from '@/lib/current-feed';
 import { getPhotoUrl } from '@/lib/photo-url';
+import { isStorageConfigured } from '@/lib/s3';
 import { CURRENT_STATUSES } from '@/lib/weigh-in-server';
 import MyAnimalsClient, { type MyAnimal } from './my-animals-client';
 
@@ -61,7 +62,7 @@ export default async function MyAnimalsPage() {
       <MyAnimalsClient
         animals={list}
         now={now.toISOString()}
-        photosEnabled={Boolean(process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY)}
+        photosEnabled={isStorageConfigured()}
       />
     </div>
   );

@@ -16,6 +16,8 @@ import {
 import { AnimalDot } from '@/components/animal-dot';
 import { SpeechButton } from '@/components/speech-button';
 import { useToast } from '@/hooks/use-toast';
+import { preparePhotoForUpload, readUploadError } from '@/lib/upload-client';
+import { getUserFriendlyErrorMessage } from '@/lib/user-friendly-error';
 import { agoWords, calendarDaysBetween } from '@/lib/weigh-in';
 
 export interface MyAnimal {
@@ -86,17 +88,17 @@ export default function MyAnimalsClient({
     setBusy(true);
     try {
       const form = new FormData();
-      form.append('file', file);
+      form.append('file', await preparePhotoForUpload(file));
       form.append('animalId', animal.id);
       form.append('description', 'Photo from carer');
       const res = await fetch('/api/upload', { method: 'POST', body: form });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error(await readUploadError(res, 'Please try again when you have good reception.'));
       toast({ title: 'Photo saved', description: `Added to ${animal.name}.` });
       router.refresh();
-    } catch {
+    } catch (error) {
       toast({
         title: 'Photo not saved',
-        description: 'Please try again when you have good reception.',
+        description: getUserFriendlyErrorMessage(error, 'Please try again when you have good reception.'),
         variant: 'destructive',
       });
     } finally {
