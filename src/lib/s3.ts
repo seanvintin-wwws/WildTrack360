@@ -1,5 +1,5 @@
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3'
-import { del, get, put } from '@vercel/blob'
+import { del, get, issueSignedToken, presignUrl, put } from '@vercel/blob'
 
 /**
  * Private file storage for photos and documents.
@@ -123,6 +123,62 @@ export async function getObjectFromS3(key: string): Promise<{
     body: Buffer.from(byteArray),
     contentType: response.ContentType || 'application/octet-stream',
   }
+}
+
+/**
+ * Like getObjectFromS3, but streamed. Vercel limits a response to 4.5 MB
+ * unless it is streamed, so anything sent to a browser must use this.
+ */
+export async function getObjectStreamFromS3(key: string): Promise<{
+  stream: ReadableStream<Uint8Array>
+  contentType: string
+  size: number | null
+}> {
+  if (requireBackend() === 'blob') {
+    const result = await get(key, { access: 'private' })
+    if (!result || result.statusCode !== 200) throw new ObjectNotFoundError(key)
+    return {
+      stream: result.stream,
+      contentType: result.blob.contentType || 'application/octet-stream',
+      size: result.blob.size ?? null,
+    }
+  }
+
+  const response = await getS3Client().send(new GetObjectCommand({ Bucket: getBucketName(), Key: key }))
+  return {
+    stream: response.Body!.transformToWebStream() as ReadableStream<Uint8Array>,
+    contentType: response.ContentType || 'application/octet-stream',
+    size: response.ContentLength ?? null,
+  }
+}
+
+/**
+ * A short-lived link that lets a browser send one file straight to storage,
+ * for files over the 4.5 MB limit on requests to our own server. It only works
+ * for this exact key, type and maximum size. Returns null on S3 installs, which
+ * have no such limit and use the ordinary upload route.
+ */
+export async function createDirectUploadUrl(
+  key: string,
+  contentType: string,
+  maximumSizeInBytes: number
+): Promise<string | null> {
+  if (requireBackend() !== 'blob') return null
+  const limits = {
+    pathname: key,
+    validUntil: Date.now() + 15 * 60 * 1000,
+    allowedContentTypes: [contentType],
+    maximumSizeInBytes,
+  }
+  const token = await issueSignedToken({ ...limits, operations: ['put'] })
+  const { presignedUrl } = await presignUrl(token, {
+    ...limits,
+    operation: 'put',
+    access: 'private',
+    addRandomSuffix: false,
+    allowOverwrite: false,
+  })
+  return presignedUrl
 }
 
 /**

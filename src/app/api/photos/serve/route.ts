@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/clerk-server'
-import { getObjectFromS3, extractOrgIdFromKey } from '@/lib/s3'
+import { getObjectStreamFromS3, extractOrgIdFromKey } from '@/lib/s3'
 import { route } from '@/lib/openapi/route'
 import { servePhotoContract } from '../openapi'
 
@@ -25,13 +25,13 @@ export const GET = route(servePhotoContract, async ({ query }) => {
   }
 
   try {
-    const { body, contentType } = await getObjectFromS3(s3Key)
+    const { stream, contentType, size } = await getObjectStreamFromS3(s3Key)
 
-    return new NextResponse(new Uint8Array(body), {
+    return new NextResponse(stream, {
       status: 200,
       headers: {
         'Content-Type': contentType,
-        'Content-Length': String(body.length),
+        ...(size !== null ? { 'Content-Length': String(size) } : {}),
         'Cache-Control': 'private, max-age=3600, must-revalidate',
         'X-Content-Type-Options': 'nosniff',
       },

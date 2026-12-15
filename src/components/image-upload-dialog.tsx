@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import type { Photo } from "@prisma/client";
-import { preparePhotoForUpload, readUploadError } from "@/lib/upload-client";
+import { PHOTO_ACCEPT, preparePhotoForUpload, readPreview, readUploadError } from "@/lib/upload-client";
 
 interface ImageUploadDialogProps {
   isOpen: boolean;
@@ -36,22 +36,42 @@ export default function ImageUploadDialog({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [description, setDescription] = useState("");
   const [isUploading, setIsUploading] = useState(false);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const latestChoice = useRef(0);
   const formRef = useRef<HTMLFormElement>(null);
   const { toast } = useToast();
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
 
-    setSelectedFile(file);
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPreview(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+    const turn = ++latestChoice.current;
+    setSelectedFile(null);
+    setPreview(null);
+    setIsPreparing(true);
+    try {
+      const ready = await preparePhotoForUpload(file);
+      const image = await readPreview(ready);
+      if (turn !== latestChoice.current) return;
+      setSelectedFile(ready);
+      setPreview(image);
+    } catch (error) {
+      if (turn !== latestChoice.current) return;
+      input.value = "";
+      toast({
+        title: "Photo not added",
+        description: error instanceof Error ? error.message : "Please try another photo.",
+        variant: "destructive",
+      });
+    } finally {
+      if (turn === latestChoice.current) setIsPreparing(false);
+    }
   };
 
   const resetForm = () => {
+    latestChoice.current++;
+    setIsPreparing(false);
     setPreview(null);
     setSelectedFile(null);
     setDescription("");
@@ -74,7 +94,7 @@ export default function ImageUploadDialog({
 
     try {
       const formData = new FormData();
-      formData.append("file", await preparePhotoForUpload(selectedFile));
+      formData.append("file", selectedFile);
       formData.append("animalId", animalId);
       formData.append("description", description);
 
@@ -128,12 +148,14 @@ export default function ImageUploadDialog({
             <Input
               id="picture"
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept={PHOTO_ACCEPT}
               onChange={handleFileChange}
               disabled={isUploading}
               required
             />
-            <p className="text-xs text-muted-foreground">Large phone photos are made smaller automatically.</p>
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              {isPreparing ? "Getting your photo ready..." : "Any size is fine. Big photos are made smaller for you."}
+            </p>
           </div>
 
           {preview && (
@@ -158,12 +180,14 @@ export default function ImageUploadDialog({
             <Button type="button" variant="ghost" onClick={() => setIsOpen(false)} disabled={isUploading}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isUploading}>
+            <Button type="submit" disabled={isUploading || isPreparing}>
               {isUploading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Uploading...
                 </>
+              ) : isPreparing ? (
+                "Getting ready..."
               ) : (
                 "Save Photo"
               )}

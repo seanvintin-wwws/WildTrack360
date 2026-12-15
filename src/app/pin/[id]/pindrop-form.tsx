@@ -4,7 +4,7 @@ import React, { useState, useCallback, useRef } from 'react';
 import { GoogleMap, Marker, useJsApiLoader } from '@react-google-maps/api';
 import { MapPin, Crosshair, Upload, X, Loader2, Map, Satellite } from 'lucide-react';
 import { useUserLocation } from '@/hooks/use-user-location';
-import { preparePhotoForUpload, readUploadError } from '@/lib/upload-client';
+import { PHOTO_ACCEPT, preparePhotoForUpload, readUploadError } from '@/lib/upload-client';
 import { getUserFriendlyErrorMessage } from '@/lib/user-friendly-error';
 
 interface PindropFormProps {
@@ -133,11 +133,6 @@ export function PindropForm({ sessionId, token, initialPhone = '', initialName =
     setError(null);
 
     for (const file of filesToUpload) {
-      if (!file.type.startsWith('image/')) {
-        setError('Only image files are allowed.');
-        continue;
-      }
-
       try {
         const formData = new FormData();
         formData.append('file', await preparePhotoForUpload(file));
@@ -422,7 +417,7 @@ export function PindropForm({ sessionId, token, initialPhone = '', initialName =
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={PHOTO_ACCEPT}
               multiple
               onChange={handleFileUpload}
               className="hidden"
