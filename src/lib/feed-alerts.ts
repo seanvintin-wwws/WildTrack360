@@ -355,6 +355,55 @@ export function resolveAge(a: AlertAnimal, today: string): AgeBasis | null {
   return null;
 }
 
+/**
+ * Lightly salted water (Flying-fox Manual v4).
+ * s3.029 p.433: babies under eleven weeks must not be given salted water
+ * under any circumstances. Recipe: s4.030 p.923 and s5.148 p.2000. Plain water
+ * is offered as well. p.2000 says not to use stainless steel for it (p.923
+ * allows steel bowls), so the note sticks to plastic or glass.
+ */
+export const SALTED_WATER_FROM_DAY = 77;
+export const SALTED_WATER_RECIPE =
+  'Mix 1 level teaspoon of iodised table salt into 2 litres of water and store it in the fridge.';
+const SALTED_WATER_SOURCE = 'Flying-fox Manual v4, 3.029 p.433, 4.030 p.923, 5.148 p.2000';
+const SALTED_WATER_CARE =
+  'Use plastic or glass drippers, not stainless steel, and always keep plain water available in a separate dripper. If a pup under 11 weeks arrives, go back to plain water only.';
+
+/**
+ * True once every animal is at least 11 weeks old by forearm. Uses the younger
+ * of two ages: first forearm plus days in care (the age shown in the email),
+ * and latest forearm plus days since. An animal with no known age holds it back.
+ */
+export function saltedWaterOk(animals: AlertAnimal[], today: string): boolean {
+  return (
+    animals.length > 0 &&
+    animals.every((a) => {
+      const basis = resolveAge(a, today);
+      if (!basis) return false;
+      const latestAge =
+        basis.latestForearmMm != null && basis.latestDate
+          ? ageForForearm(basis.latestForearmMm).ageDays + daysBetweenDates(basis.latestDate, today)
+          : basis.ageDays;
+      return Math.min(basis.ageDays, latestAge) >= SALTED_WATER_FROM_DAY;
+    })
+  );
+}
+
+/**
+ * First email it applies to. Yesterday is judged without yesterday's or today's
+ * measurements, so a re-measure that tips the youngest over 11 weeks still
+ * triggers an email the next morning.
+ */
+function saltedWaterStartsToday(animals: AlertAnimal[], today: string): boolean {
+  if (!saltedWaterOk(animals, today)) return false;
+  const yesterday = new Date(Date.parse(today + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+  const before = animals.map((a) => ({
+    ...a,
+    measurements: (a.measurements ?? []).filter((m) => sydneyDate(new Date(m.date)) < yesterday),
+  }));
+  return !saltedWaterOk(before, yesterday);
+}
+
 export interface AlertLine {
   name: string;
   orgAnimalId: string | null;
@@ -369,6 +418,8 @@ export interface FeedAlert {
   formula: AlertFormula;
   lines: AlertLine[];
   anyChanged: boolean;
+  /** Every pup is 11 weeks or older, so the salted water note is included. */
+  saltedWater: boolean;
   subject: string;
   text: string;
   html: string;
@@ -458,7 +509,9 @@ export function buildFeedAlert(
     return { name: a.name, orgAnimalId: a.orgAnimalId, sex: a.sex, today: t, basis, changed: plansDiffer(t, y) || !!t.milestone };
   });
   const changed = lines.filter((l) => l.changed);
-  const anyChanged = changed.length > 0;
+  const saltedWater = saltedWaterOk(animals, today);
+  const saltedWaterNew = saltedWaterStartsToday(animals, today);
+  const anyChanged = changed.length > 0 || saltedWaterNew;
   const nice = new Date(today + 'T00:00:00Z').toLocaleDateString('en-AU', {
     weekday: 'short',
     day: 'numeric',
@@ -466,11 +519,11 @@ export function buildFeedAlert(
     timeZone: 'UTC',
   });
 
-  const subject = anyChanged
-    ? `Feed change ${nice}: ${changed
-        .map((l) => `${l.name} ${l.today!.weaned ? 'weaned' : `${l.today!.dailyMl} mL/day`}`)
-        .join(', ')}`
-    : `Feeds ${nice}: no changes`;
+  const changeList = changed.map(
+    (l) => `${l.name} ${l.today!.weaned ? 'weaned' : `${l.today!.dailyMl} mL/day`}`
+  );
+  if (saltedWaterNew) changeList.push('salted water now OK');
+  const subject = anyChanged ? `Feed change ${nice}: ${changeList.join(', ')}` : `Feeds ${nice}: no changes`;
 
   const totalToday = lines.reduce((s, l) => s + (l.today && !l.today.weaned ? l.today.dailyMl : 0), 0);
 
@@ -539,20 +592,25 @@ export function buildFeedAlert(
     const syrup = Math.round((ml / 100) * 10) / 10;
     waLines.push('', `🥛 *Make up today:* ${ml} mL goat's milk · ${glucose} g Glucodin · ${syrup} mL calcium syrup`);
   }
+  const saltedHeading = 'Now OK to make lightly salted water available in drippers';
+  const saltedWhy = 'All pups in care are now 11 weeks or older by forearm.';
+  if (saltedWater) waLines.push('', `🧂 *${saltedHeading}*`, `${saltedWhy} ${SALTED_WATER_RECIPE}`, SALTED_WATER_CARE);
   waLines.push('', '💛 _Offer, never force: the chart is a guide only._');
   const whatsappText = waLines.join('\n');
   const whatsappUrl = whatsappShareUrl(whatsappText);
   const shareUrl = feedSharePageUrl(whatsappText, appUrl);
 
+  if (saltedWater) textLines.push('', `${saltedHeading}. ${saltedWhy}`, `Recipe: ${SALTED_WATER_RECIPE}`, `${SALTED_WATER_CARE} (${SALTED_WATER_SOURCE})`);
   textLines.push('', recipe, derived, footer, '', `Copy for the shelter WhatsApp group: ${shareUrl}`, '', `WildTrack360: ${appUrl}/tools/growth-comparison`);
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">
 <p><b>Flying-fox feeds for ${nice}</b> (${FORMULA_LABEL[formula]})</p>
 <table cellpadding="6" style="border-collapse:collapse;border:1px solid #ddd">${htmlRows.join('')}</table>
 ${recipe ? `<p>${recipe}</p>` : ''}
+${saltedWater ? `<div style="background:#e8f3ee;border-left:4px solid #2d6a4f;padding:10px 14px;margin:12px 0"><b>${saltedHeading}</b><br>${saltedWhy}<br><b>Recipe:</b> ${SALTED_WATER_RECIPE}<br>${SALTED_WATER_CARE}<br><span style="color:#666;font-size:12px">${SALTED_WATER_SOURCE}</span></div>` : ''}
 <p><a href="${shareUrl}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:6px">Copy for WhatsApp group</a><br><span style="color:#666;font-size:12px">Opens today's feeds with a Copy button. Copy, open the shelter group, paste and send.</span></p>
 <p style="color:#666;font-size:12px">${derived} ${footer}</p>
 <p style="font-size:12px"><a href="${appUrl}/tools/growth-comparison">Open WildTrack360 growth comparison</a></p>
 </div>`;
 
-  return { date: today, formula, lines, anyChanged, subject, text: textLines.filter((x, i, arr) => x !== '' || arr[i - 1] !== '').join('\n'), html, whatsappText, whatsappUrl, shareUrl };
+  return { date: today, formula, lines, anyChanged, saltedWater, subject, text: textLines.filter((x, i, arr) => x !== '' || arr[i - 1] !== '').join('\n'), html, whatsappText, whatsappUrl, shareUrl };
 }

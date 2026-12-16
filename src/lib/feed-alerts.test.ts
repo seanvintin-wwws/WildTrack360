@@ -221,6 +221,72 @@ describe('buildFeedAlert', () => {
   });
 });
 
+describe('salted water note (Flying-fox Manual v4 s3.029: never under 11 weeks)', () => {
+  const at = (iso: string) => new Date(`${iso}T06:00:00+11:00`);
+  const pup = (name: string, ...m: [string, number][]) => ({
+    name,
+    orgAnimalId: null,
+    dateOfBirth: null,
+    measurements: m.map(([d, fa]) => ({ date: new Date(`${d}T12:00:00+11:00`), armLengthMm: fa })),
+  });
+  // Made-up pups. The youngest two are day 42 on 1 Dec, so day 77 on 5 Jan.
+  const pups = [
+    pup('Pip', ['2026-10-15', 65], ['2026-12-08', 115]),
+    pup('Fern', ['2026-11-08', 86], ['2026-12-08', 113]),
+    pup('Wren', ['2026-12-02', 116], ['2026-12-08', 117]),
+    pup('Clover', ['2026-12-01', 102]),
+    pup('Dune', ['2026-12-01', 102]),
+    pup('Olive', ['2026-12-13', 120]),
+  ];
+  const build = (a: typeof pups, iso: string) => buildFeedAlert(a, at(iso), 'goats-milk');
+
+  it('stays out while the youngest is under 11 weeks, even if others are older', () => {
+    for (const d of ['2026-12-16', '2026-12-28', '2027-01-04']) {
+      const a = build(pups, d);
+      expect(a.saltedWater).toBe(false);
+      expect(a.text + a.html + a.whatsappText).not.toMatch(/salt/i);
+    }
+  });
+
+  it('appears the day the youngest reaches day 77, with the recipe, in all three versions', () => {
+    const a = build(pups, '2027-01-05');
+    expect(a.anyChanged).toBe(true);
+    expect(a.subject).toContain('salted water now OK');
+    for (const v of [a.text, a.html, a.whatsappText]) {
+      expect(v).toContain('Now OK to make lightly salted water available in drippers');
+      expect(v).toContain('1 level teaspoon of iodised table salt into 2 litres of water');
+      expect(v).toContain('always keep plain water available');
+    }
+  });
+
+  it('stays in later emails but is only announced once', () => {
+    const a = build(pups, '2027-01-06');
+    expect(a.saltedWater).toBe(true);
+    expect(a.subject).not.toContain('salted water');
+  });
+
+  it('waits if the latest forearm says a pup is younger than its intake age', () => {
+    const slow = [pup('Slow', ['2026-12-01', 102], ['2026-12-20', 112])];
+    expect(build(slow, '2027-01-05').saltedWater).toBe(false);
+    expect(build(slow, '2027-01-11').saltedWater).toBe(false);
+    expect(build(slow, '2027-01-12').subject).toContain('salted water now OK');
+  });
+
+  it('still emails if a re-measure tips the youngest over', () => {
+    const remeasured = [pup('Slow', ['2026-12-01', 102], ['2026-12-20', 112], ['2027-01-07', 131])];
+    const a = build(remeasured, '2027-01-08');
+    expect(a.anyChanged).toBe(true);
+    expect(a.subject).toContain('salted water now OK');
+    expect(build(remeasured, '2027-01-09').subject).not.toContain('salted water');
+  });
+
+  it('is held back by a new young arrival, or a pup with no known age', () => {
+    expect(build([...pups, pup('New', ['2027-01-09', 90])], '2027-01-10').saltedWater).toBe(false);
+    expect(build([...pups, pup('Unknown')], '2027-01-10').saltedWater).toBe(false);
+    expect(build([], '2027-01-10').saltedWater).toBe(false);
+  });
+});
+
 describe('Sydney time helpers', () => {
   it('handles daylight saving: 19:00 UTC is 6am in October (AEDT)', () => {
     expect(sydneyHour(new Date('2026-10-20T19:10:00.000Z'))).toBe(6);
