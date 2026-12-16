@@ -66,6 +66,10 @@ export default async function Home() {
     if (!member) {
       redirect('/setup-role');
     }
+    // Carers start on the simple screen instead of the management dashboard.
+    if (member.role === 'CARER' || member.role === 'CARER_ALL') {
+      redirect('/my-animals');
+    }
   }
 
   try {

@@ -10,10 +10,12 @@ import {
   ClipboardList,
   LayoutDashboard,
   LogOut,
+  FolderOpen,
   Menu,
   MessagesSquare,
   PawPrint,
   PhoneCall,
+  Scale,
   Search,
   Settings,
   ShieldCheck,
@@ -62,6 +64,8 @@ const ICONS: Record<WorkspaceNavigationIcon, React.ComponentType<{ className?: s
   organisation: Settings,
   tools: Calculator,
   community: MessagesSquare,
+  'weigh-in': Scale,
+  records: FolderOpen,
 };
 
 function openCommandPalette() {
@@ -82,13 +86,13 @@ function DesktopNavigationLink({
       href={item.href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'inline-flex h-10 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors',
+        'inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-md px-2 text-sm font-medium transition-colors 2xl:px-3',
         active
           ? 'bg-primary/10 text-primary'
           : 'text-muted-foreground hover:bg-muted hover:text-foreground'
       )}
     >
-      <Icon className="h-4 w-4" />
+      <Icon className="h-4 w-4 shrink-0" />
       {item.label}
     </Link>
   );
@@ -179,7 +183,7 @@ export function WorkspaceShell({
             <Button
               type="button"
               variant="outline"
-              className="hidden h-10 min-w-36 justify-between gap-3 text-muted-foreground md:inline-flex"
+              className="hidden h-10 min-w-36 justify-between gap-3 text-muted-foreground md:inline-flex xl:min-w-0 2xl:min-w-36"
               onClick={openCommandPalette}
               aria-label="Search and navigate"
             >
@@ -187,7 +191,7 @@ export function WorkspaceShell({
                 <Search className="h-4 w-4" />
                 Search
               </span>
-              <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[10px]">⌘/Ctrl K</kbd>
+              <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[10px] xl:hidden 2xl:inline">⌘/Ctrl K</kbd>
             </Button>
             <Button
               type="button"

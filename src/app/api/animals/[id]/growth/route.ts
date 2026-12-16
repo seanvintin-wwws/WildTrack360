@@ -58,6 +58,14 @@ export const POST = route(createGrowthContract, async ({ params, body }) => {
       if (!allowed) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
+    const measured = [
+      body.weightGrams, body.headLengthMm, body.earLengthMm, body.armLengthMm, body.legLengthMm,
+      body.footLengthMm, body.tailLengthMm, body.bodyLengthMm, body.wingLengthMm,
+    ]
+    if (measured.every((v) => v == null)) {
+      return NextResponse.json({ error: 'Enter at least one measurement' }, { status: 400 })
+    }
+
     const measurement = await prisma.growthMeasurement.create({
       data: {
         animalId: id,

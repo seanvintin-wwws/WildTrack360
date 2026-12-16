@@ -55,6 +55,7 @@ import '@/app/api/animals/openapi';
 import '@/app/api/animals/[id]/openapi';
 import '@/app/api/animals/[id]/growth/openapi';
 import '@/app/api/animals/[id]/growth/[measurementId]/openapi';
+import '@/app/api/weigh-ins/openapi';
 import '@/app/api/animals/[id]/reminders/openapi';
 import '@/app/api/animals/[id]/reminders/[reminderId]/openapi';
 

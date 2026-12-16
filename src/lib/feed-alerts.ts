@@ -448,12 +448,12 @@ export function whatsappShareUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-const FORMULA_LABEL: Record<AlertFormula, string> = {
+export const FORMULA_LABEL: Record<AlertFormula, string> = {
   'goats-milk': "goat's milk with additives",
   biolac: 'Biolac Flying Fox',
 };
 
-function describe(p: FeedPlanForAge): string {
+export function describe(p: FeedPlanForAge): string {
   if (p.weaned) return 'weaned, no milk';
   const sameAll = p.schedule.every((v) => v === p.schedule[0]);
   const perFeed = sameAll ? `${p.schedule[0]} mL` : p.schedule.map((v) => `${v}`).join(' / ') + ' mL';

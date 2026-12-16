@@ -13,9 +13,9 @@ import {
 describe('workspace navigation', () => {
   it('keeps carer navigation focused on daily care work', () => {
     expect(getWorkspaceNavigation('CARER').map((item) => item.id)).toEqual([
-      'dashboard',
       'animals',
-      'feed',
+      'weigh-in',
+      'records',
       'tools',
     ]);
   });
@@ -24,6 +24,7 @@ describe('workspace navigation', () => {
     expect(getWorkspaceNavigation('COORDINATOR').map((item) => item.id)).toEqual([
       'dashboard',
       'animals',
+      'weigh-in',
       'compliance',
       'tools',
       'organisation',
@@ -34,10 +35,10 @@ describe('workspace navigation', () => {
   it('reveals the Forms destination only when the CUSTOM_FORMS flag is on', () => {
     expect(
       getWorkspaceNavigation('CARER', { customFormsEnabled: true }).map((item) => item.id)
-    ).toEqual(['dashboard', 'animals', 'feed', 'forms', 'tools']);
+    ).toEqual(['animals', 'weigh-in', 'records', 'forms', 'tools']);
     expect(
       getWorkspaceNavigation('COORDINATOR', { customFormsEnabled: true }).map((item) => item.id)
-    ).toEqual(['dashboard', 'animals', 'compliance', 'forms', 'tools', 'organisation']);
+    ).toEqual(['dashboard', 'animals', 'weigh-in', 'compliance', 'forms', 'tools', 'organisation']);
     expect(getWorkspaceNavigation('CARER').some((item) => item.id === 'forms')).toBe(false);
   });
 
@@ -45,10 +46,13 @@ describe('workspace navigation', () => {
     expect(getMobilePrimaryNavigation('ADMIN').map((item) => item.id)).toEqual([
       'dashboard',
       'animals',
+      'weigh-in',
       'compliance',
-      'tools',
     ]);
-    expect(getMobileMoreNavigation('ADMIN').map((item) => item.id)).toEqual(['organisation']);
+    expect(getMobileMoreNavigation('ADMIN').map((item) => item.id)).toEqual([
+      'tools',
+      'organisation',
+    ]);
   });
 
   it('leaves Call Logs out of every menu', () => {
@@ -75,6 +79,9 @@ describe('workspace navigation', () => {
     expect(isWorkspaceRoute('/portal')).toBe(false);
     expect(isWorkspaceRoute('/landing')).toBe(false);
     expect(isWorkspaceRoute('/animals/animal-1/print')).toBe(false);
+    expect(isWorkspaceRoute('/animals/animal-1/handover')).toBe(false);
+    expect(isWorkspaceRoute('/my-animals')).toBe(true);
+    expect(isWorkspaceRoute('/weigh-in')).toBe(true);
     expect(isWorkspaceRoute('/admin/payments/payment-1/receipt')).toBe(false);
   });
 

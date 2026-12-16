@@ -9,6 +9,21 @@ import { getAuthorisedSpecies, canAccessAnimal } from '@/lib/rbac';
 import { getEnrichedCarers } from '@/lib/carer-helpers';
 import { getSpecies, createRecord } from '@/lib/database';
 import { logAudit } from '@/lib/audit';
+import {
+  getWeighInAnimals,
+  recordableAnimalWhere,
+  saveWeighIns,
+} from '@/lib/weigh-in-server';
+import {
+  MAX_FOREARM_MM,
+  MAX_WEIGHT_GRAMS,
+  agoWords,
+  calendarDaysBetween,
+  checkWeighIn,
+  latestWith,
+  sortByDue,
+} from '@/lib/weigh-in';
+import { sydneyDate } from '@/lib/feed-alerts';
 import { canPreviewReports } from '@/lib/custom-query/access';
 import { evaluateCustomQueries, type QueryablePrisma } from '@/lib/custom-query/evaluator';
 import { getReportCarerNamesById } from '@/lib/custom-query/carer-names';
@@ -299,7 +314,7 @@ export function registerWildTrackTools(server: McpServer): void {
     'create_care_record',
     {
       description:
-        'Add a care record (feeding, medical, behaviour, location, weight, release, or other) to an animal you have access to. This is the only write operation exposed over MCP.',
+        'Add a care record (feeding, medical, behaviour, location, weight, release, or other) to an animal you have access to. For weights or forearm lengths use record_weigh_ins instead, so they reach the growth charts.',
       inputSchema: {
         orgId: orgIdInput,
         animalId: z.string().describe('Internal ID or org animal ID of the animal'),
@@ -354,6 +369,170 @@ export function registerWildTrackTools(server: McpServer): void {
         metadata: { animalId: animal.id, type: args.type, via: 'mcp' },
       });
       return ok({ record: omitInternalUserFields(record) });
+    })
+  );
+
+  server.registerTool(
+    'list_weigh_ins',
+    {
+      description:
+        'List the animals in care that you can record weights for, longest since the last weigh-in first, with the last weight (g) and forearm (mm). Use it to see who is due or to look up names.',
+      inputSchema: { orgId: orgIdInput },
+      annotations: { readOnlyHint: true },
+    },
+    withContext<{ orgId?: string }>('list_weigh_ins', async (context) => {
+      const now = new Date().toISOString();
+      const animals = sortByDue(await getWeighInAnimals(await recordableAnimalWhere(context)));
+      return ok({
+        animals: animals.map((a) => {
+          const weight = latestWith(a.history, 'weightGrams');
+          const arm = latestWith(a.history, 'armLengthMm');
+          return {
+            name: a.name,
+            orgAnimalId: a.orgAnimalId,
+            species: a.species,
+            lastWeightGrams: weight?.weightGrams ?? null,
+            lastWeighed: weight
+              ? `${sydneyDate(new Date(weight.date))} (${agoWords(calendarDaysBetween(weight.date, now))})`
+              : 'never',
+            lastForearmMm: arm?.armLengthMm ?? null,
+          };
+        }),
+      });
+    })
+  );
+
+  server.registerTool(
+    'record_weigh_ins',
+    {
+      description:
+        'Record weight and/or forearm for one or more animals in care. Always call it first WITHOUT confirmed: nothing is saved, and you get back each animal, its last weigh-in and any warnings. Read every animal and number back to the person, point out the warnings, and only after they clearly say yes call it again with the same entries and confirmed: true. Never guess or correct a number yourself.',
+      inputSchema: {
+        orgId: orgIdInput,
+        entries: z
+          .array(
+            z.object({
+              animal: z
+                .string()
+                .min(1)
+                .describe('Name as used in the app (e.g. "Glitter Green") or org animal ID'),
+              weightGrams: z.number().positive().max(MAX_WEIGHT_GRAMS).optional(),
+              forearmMm: z.number().positive().max(MAX_FOREARM_MM).optional(),
+              notes: z.string().max(2000).optional(),
+            })
+          )
+          .min(1)
+          .max(50),
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe('Day weighed, YYYY-MM-DD in Victoria. Omit for today.'),
+        confirmed: z
+          .boolean()
+          .default(false)
+          .describe('true only after the person has heard the numbers read back and said yes'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    withContext<{
+      orgId?: string;
+      entries: { animal: string; weightGrams?: number; forearmMm?: number; notes?: string }[];
+      date?: string;
+      confirmed: boolean;
+    }>('record_weigh_ins', async (context, args) => {
+      const now = new Date();
+      const today = sydneyDate(now);
+      const day = args.date ?? today;
+      if (day > today) throw new McpToolError('The date cannot be in the future');
+      // Midday for an earlier day, so it stays on that day in every time zone in Australia.
+      const date = day === today ? now : new Date(`${day}T02:00:00Z`);
+      if (Number.isNaN(date.getTime())) throw new McpToolError(`"${day}" is not a date`);
+
+      const animals = await getWeighInAnimals(await recordableAnimalWhere(context));
+      const problems: string[] = [];
+      const seen = new Set<string>();
+      const matched = args.entries.flatMap((e) => {
+        const wanted = e.animal.trim().toLowerCase();
+        const hits = animals.filter(
+          (a) =>
+            a.id === e.animal ||
+            a.orgAnimalId?.toLowerCase() === wanted ||
+            a.name.trim().toLowerCase() === wanted
+        );
+        if (hits.length !== 1) {
+          problems.push(
+            hits.length === 0
+              ? `No animal in care called "${e.animal}" that you can record for`
+              : `"${e.animal}" matches ${hits.map((h) => h.orgAnimalId ?? h.id).join(' and ')}; use the ID`
+          );
+          return [];
+        }
+        if (e.weightGrams == null && e.forearmMm == null) {
+          problems.push(`${hits[0].name} needs a weight or a forearm`);
+          return [];
+        }
+        if (seen.has(hits[0].id)) {
+          problems.push(`${hits[0].name} is listed twice`);
+          return [];
+        }
+        seen.add(hits[0].id);
+        return [
+          {
+            animal: hits[0],
+            weightGrams: e.weightGrams ?? null,
+            armLengthMm: e.forearmMm ?? null,
+            notes: e.notes ?? null,
+          },
+        ];
+      });
+      // All or nothing: a half-saved round is worse than none.
+      if (problems.length > 0) {
+        throw new McpToolError(
+          `Nothing was saved. ${problems.join('. ')}. Animals in care: ${animals.map((a) => a.name).join(', ')}`
+        );
+      }
+
+      const at = date.toISOString();
+      const entries = matched.map((m) => {
+        const weight = latestWith(m.animal.history, 'weightGrams', at);
+        const arm = latestWith(m.animal.history, 'armLengthMm', at);
+        return {
+          name: m.animal.name,
+          orgAnimalId: m.animal.orgAnimalId,
+          weightGrams: m.weightGrams,
+          forearmMm: m.armLengthMm,
+          previous: weight
+            ? {
+                day: sydneyDate(new Date(weight.date)),
+                weightGrams: weight.weightGrams,
+                forearmMm: arm?.armLengthMm ?? null,
+              }
+            : null,
+          warnings: checkWeighIn(m, m.animal.history, at),
+        };
+      });
+      if (!args.confirmed) {
+        return ok({
+          saved: false,
+          day,
+          entries,
+          next: 'Nothing is saved yet. Read these back, mention any warnings, and call again with confirmed: true once the person says yes.',
+        });
+      }
+
+      const result = await saveWeighIns(
+        context,
+        matched.map((m) => ({
+          animalId: m.animal.id,
+          weightGrams: m.weightGrams,
+          armLengthMm: m.armLengthMm,
+          notes: m.notes,
+        })),
+        date,
+        'mcp'
+      );
+      return ok({ ...result, day, entries: entries.map(({ name, weightGrams, forearmMm }) => ({ name, weightGrams, forearmMm })) });
     })
   );
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { format, differenceInDays } from "date-fns";
 import {
   Table,
@@ -11,7 +11,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { EditMeasurementDialog } from "./edit-measurement-dialog";
 import {
   type GrowthReferencePoint,
   interpolateWithinRange,
@@ -26,6 +37,7 @@ interface GrowthHistoryTableProps {
   referenceData: GrowthReferencePoint[];
   dateOfBirth: Date | null;
   onDelete: (measurementId: string) => void;
+  onEdited: (updated: GrowthMeasurement) => void;
   /** Which chart WFA is measured against, shown in the column header. */
   wfaAgainst?: string;
 }
@@ -41,8 +53,11 @@ export function GrowthHistoryTable({
   referenceData,
   dateOfBirth,
   onDelete,
+  onEdited,
   wfaAgainst,
 }: GrowthHistoryTableProps) {
+  const [deleting, setDeleting] = useState<GrowthMeasurement | null>(null);
+  const [editing, setEditing] = useState<GrowthMeasurement | null>(null);
   const rows = useMemo(() => {
     const gpdById = gramsPerDaySincePrevious(measurements);
     return measurements.map((m) => {
@@ -91,7 +106,7 @@ export function GrowthHistoryTable({
             <TableHead className="text-right">Foot (mm)</TableHead>
             <TableHead className="text-right">Arm (mm)</TableHead>
             <TableHead>Notes</TableHead>
-            <TableHead className="w-10"></TableHead>
+            <TableHead className="w-20"></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -124,19 +139,68 @@ export function GrowthHistoryTable({
                 {row.notes || "—"}
               </TableCell>
               <TableCell>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7"
-                  onClick={() => onDelete(row.id)}
-                >
-                  <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
-                </Button>
+                <div className="flex">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9"
+                    aria-label={`Correct weigh-in from ${format(new Date(row.date), "dd MMM yyyy")}`}
+                    onClick={() => setEditing(measurements.find((m) => m.id === row.id) ?? null)}
+                  >
+                    <Pencil className="h-4 w-4 text-muted-foreground" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9"
+                    aria-label={`Delete weigh-in from ${format(new Date(row.date), "dd MMM yyyy")}`}
+                    onClick={() => setDeleting(measurements.find((m) => m.id === row.id) ?? null)}
+                  >
+                    <Trash2 className="h-4 w-4 text-muted-foreground" />
+                  </Button>
+                </div>
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+
+      {editing && (
+        <EditMeasurementDialog
+          key={editing.id}
+          measurement={editing}
+          onClose={() => setEditing(null)}
+          onSaved={onEdited}
+        />
+      )}
+
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this weigh-in?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleting &&
+                [
+                  format(new Date(deleting.date), "dd MMM yyyy"),
+                  deleting.weightGrams != null ? `${deleting.weightGrams} g` : null,
+                  deleting.armLengthMm != null ? `forearm ${deleting.armLengthMm} mm` : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              . This cannot be undone. If only a number is wrong, correct it with the pencil instead.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => deleting && onDelete(deleting.id)}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
