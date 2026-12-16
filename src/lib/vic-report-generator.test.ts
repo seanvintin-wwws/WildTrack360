@@ -166,17 +166,25 @@ describe('VicReportGenerator.rowsFromAnimals', () => {
     );
   });
 
-  it('leaves NOTES blank for animals in care, transferred or died', () => {
+  it('leaves NOTES blank for animals in care or died', () => {
     expect(row().notes).toBe('');
     expect(row({ vicFateCode: '71' }).notes).toBe('');
+  });
+
+  it('notes the suburb and postcode of a transfer, not who took the animal', () => {
+    const transfer = {
+      vicFateCode: '90',
+      outcome: 'Transferred to other shelter (Pat, Hill Sanctuary)',
+    };
     expect(
       row({
-        vicFateCode: '90',
-        outcome: 'Transferred to other shelter (Pat, Hill Sanctuary)',
+        ...transfer,
         releaseLocation: 'Hill Sanctuary',
+        releaseSuburb: 'Sampletown',
         releasePostcode: '3999',
       }).notes
-    ).toBe('');
+    ).toBe('Transferred: Sampletown 3999');
+    expect(row(transfer).notes).toBe('');
   });
 
   it('says where the animal was found only when there is no postcode', () => {

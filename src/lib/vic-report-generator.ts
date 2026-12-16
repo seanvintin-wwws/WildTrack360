@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Animal } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { lookupVicSpeciesCode } from './vic-species-codes';
+import { VIC_FATE_CATEGORY } from './vic-picklists';
 
 /**
  * Fills in DEECA's own Electronic Wildlife Shelter Record Sheet.
@@ -119,24 +120,31 @@ const RELEASED_ELSEWHERE = '81';
  *   - where an animal was released, if not where it was found. The form has no
  *     column for it. Suburb and postcode only, as for Found.
  *   - where it was found, if there is no postcode for the Found column.
- * Transfers need no note, as the Status/Fate column covers them. The animal's
- * own notes stay in WildTrack360 and are never copied in.
+ *   - where a transferred animal went, also as suburb and postcode. Who took it
+ *     is left out.
+ * The animal's own notes stay in WildTrack360 and are never copied in.
  */
 function buildNotes(animal: Animal, foundPostcode: string): string {
-  const released =
-    clean(animal.vicFateCode) === RELEASED_ELSEWHERE
-      ? joinPlace(
-          clean(animal.releaseSuburb) || (animal.releaseLocation ?? animal.releaseAddress),
-          animal.releasePostcode
-        )
-      : '';
+  const fate = clean(animal.vicFateCode);
+  const wentToLabel =
+    fate === RELEASED_ELSEWHERE
+      ? 'Released'
+      : VIC_FATE_CATEGORY[fate] === 'transferred'
+        ? 'Transferred'
+        : '';
+  const wentTo =
+    wentToLabel &&
+    joinPlace(
+      clean(animal.releaseSuburb) || (animal.releaseLocation ?? animal.releaseAddress),
+      animal.releasePostcode
+    );
   const found = foundPostcode
     ? ''
     : joinPlace(
         clean(animal.rescueSuburb) || (animal.rescueLocation ?? animal.rescueAddress),
         animal.vicFoundRef
       );
-  return [found && `Found: ${found}`, released && `Released: ${released}`]
+  return [found && `Found: ${found}`, wentTo && `${wentToLabel}: ${wentTo}`]
     .filter(Boolean)
     .join('; ');
 }
