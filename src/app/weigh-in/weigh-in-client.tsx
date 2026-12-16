@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { AnimalDot } from '@/components/animal-dot';
+import { LayoutToggle, useLayoutView } from '@/components/layout-toggle';
 import { SpeechButton, speak } from '@/components/speech-button';
 import { cn } from '@/lib/utils';
 import { sydneyDate } from '@/lib/feed-alerts';
@@ -44,6 +45,9 @@ function timestampFor(day: string): string {
   return day === sydneyDate(now) ? now.toISOString() : new Date(`${day}T02:00:00Z`).toISOString();
 }
 
+/** On a computer, list rows put the label beside a slimmer box. */
+const FIELD_IN_LIST = 'lg:mt-0 lg:h-11 lg:!text-xl';
+
 export default function WeighInClient({
   animals,
   draftKey,
@@ -51,6 +55,7 @@ export default function WeighInClient({
   animals: WeighInAnimal[];
   draftKey: string;
 }) {
+  const [view, setView] = useLayoutView('weigh-in-view');
   const router = useRouter();
   const [boxes, setBoxes] = useState<Boxes>({});
   const [day, setDay] = useState('');
@@ -74,12 +79,15 @@ export default function WeighInClient({
     }
   }, [draftKey]);
 
-  const update = (id: string, change: Partial<(typeof EMPTY)>) => {
+  const update = (id: string, change: Partial<typeof EMPTY>) => {
     setDone(null);
     setBoxes((prev) => {
       const next = { ...prev, [id]: { ...(prev[id] ?? EMPTY), ...change } };
       try {
-        localStorage.setItem(draftKey, JSON.stringify({ savedOn: sydneyDate(new Date()), boxes: next }));
+        localStorage.setItem(
+          draftKey,
+          JSON.stringify({ savedOn: sydneyDate(new Date()), boxes: next })
+        );
       } catch {
         /* storage unavailable */
       }
@@ -175,10 +183,18 @@ export default function WeighInClient({
     }
   };
 
+  // One animal on its own keeps the phone layout on every screen.
+  const wide = animals.length > 1;
+  const list = wide && view === 'list';
+  const grid = wide && view === 'grid';
+
   return (
     <div className="mt-4 space-y-4 pb-28">
       {done && (
-        <div role="status" className="flex items-start gap-3 rounded-lg border-2 border-primary bg-primary/10 p-4 text-lg">
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-lg border-2 border-primary bg-primary/10 p-4 text-lg"
+        >
           <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
           <p>
             <strong>Saved.</strong> {done.join(', ')}.
@@ -187,7 +203,9 @@ export default function WeighInClient({
       )}
 
       <div className="space-y-2">
-        <SpeechButton label="Say the weights" onText={useSpoken} />
+        <div className={cn(wide && 'lg:max-w-2xl')}>
+          <SpeechButton label="Say the weights" onText={useSpoken} />
+        </div>
         <p className="text-base text-muted-foreground">
           For example: “{animals[0].name} 190, forearm 112”
           {animals[1] ? `, then “${animals[1].name} 204, forearm 115”.` : '.'}
@@ -195,7 +213,10 @@ export default function WeighInClient({
       </div>
 
       {problems.length > 0 && (
-        <ul role="alert" className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-4 text-base text-amber-900">
+        <ul
+          role="alert"
+          className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-4 text-base text-amber-900"
+        >
           {problems.map((p) => (
             <li key={p}>{p}</li>
           ))}
@@ -215,23 +236,47 @@ export default function WeighInClient({
           className="h-12 w-48 !text-lg"
         />
         {day !== today && <span className="text-base font-medium">Not today</span>}
+        {wide && (
+          <div className="ml-auto">
+            <LayoutToggle view={view} onChange={setView} />
+          </div>
+        )}
       </div>
 
-      <ul className="space-y-3">
+      <ul
+        className={cn(
+          'space-y-3',
+          list && 'lg:space-y-2',
+          grid &&
+            'lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0 xl:grid-cols-3 min-[1700px]:grid-cols-4'
+        )}
+      >
         {rows.map(({ animal, box, badWeight, badArm, warnings }) => {
           const lastWeight = latestWith(animal.history, 'weightGrams');
           const lastArm = latestWith(animal.history, 'armLengthMm');
-          const days = lastWeight && today ? calendarDaysBetween(lastWeight.date, new Date().toISOString()) : null;
+          const days =
+            lastWeight && today
+              ? calendarDaysBetween(lastWeight.date, new Date().toISOString())
+              : null;
           return (
             <li
               key={animal.id}
-              className={cn('rounded-lg border bg-card p-4', warnings.length > 0 && 'border-2 border-amber-300')}
+              className={cn(
+                'rounded-lg border bg-card p-4',
+                list && 'lg:flex lg:flex-wrap lg:items-center lg:gap-x-6 lg:py-2',
+                warnings.length > 0 && 'border-2 border-amber-300'
+              )}
             >
-              <div className="flex items-center gap-3">
+              <div className={cn('flex items-center gap-3', list && 'lg:w-52')}>
                 <AnimalDot name={animal.name} />
                 <h2 className="text-xl font-semibold">{animal.name}</h2>
               </div>
-              <p className="mt-1 text-base text-muted-foreground">
+              <p
+                className={cn(
+                  'mt-1 text-base text-muted-foreground',
+                  list && 'lg:mt-0 lg:w-72 lg:flex-1'
+                )}
+              >
                 {lastWeight ? (
                   <>
                     Last: <strong className="text-foreground">{lastWeight.weightGrams} g</strong>
@@ -251,9 +296,17 @@ export default function WeighInClient({
                   'Not weighed yet'
                 )}
               </p>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <div>
-                  <Label htmlFor={`w-${animal.id}`} className="text-base">
+              <div
+                className={cn(
+                  'mt-3 grid grid-cols-2 gap-3',
+                  list && 'lg:mt-0 lg:w-[34rem] lg:gap-6'
+                )}
+              >
+                <div className={cn(list && 'lg:flex lg:items-center lg:gap-3')}>
+                  <Label
+                    htmlFor={`w-${animal.id}`}
+                    className={cn('text-base', list && 'lg:shrink-0')}
+                  >
                     Weight (g)
                   </Label>
                   <Input
@@ -263,11 +316,18 @@ export default function WeighInClient({
                     value={box.weight}
                     onChange={(e) => update(animal.id, { weight: e.target.value })}
                     aria-invalid={badWeight}
-                    className={cn('mt-1 h-14 !text-2xl', badWeight && 'border-destructive')}
+                    className={cn(
+                      'mt-1 h-14 !text-2xl',
+                      list && FIELD_IN_LIST,
+                      badWeight && 'border-destructive'
+                    )}
                   />
                 </div>
-                <div>
-                  <Label htmlFor={`a-${animal.id}`} className="text-base">
+                <div className={cn(list && 'lg:flex lg:items-center lg:gap-3')}>
+                  <Label
+                    htmlFor={`a-${animal.id}`}
+                    className={cn('text-base', list && 'lg:shrink-0')}
+                  >
                     Forearm (mm)
                   </Label>
                   <Input
@@ -277,7 +337,11 @@ export default function WeighInClient({
                     value={box.arm}
                     onChange={(e) => update(animal.id, { arm: e.target.value })}
                     aria-invalid={badArm}
-                    className={cn('mt-1 h-14 !text-2xl', badArm && 'border-destructive')}
+                    className={cn(
+                      'mt-1 h-14 !text-2xl',
+                      list && FIELD_IN_LIST,
+                      badArm && 'border-destructive'
+                    )}
                   />
                 </div>
               </div>
@@ -326,7 +390,7 @@ export default function WeighInClient({
               : bad.length > 0
                 ? `Fix the number for ${bad[0].animal.name}`
                 : filled.length === 0
-                  ? 'Enter a weight to save'
+                  ? 'Enter a weight or forearm to save'
                   : `Save ${filled.length} ${filled.length === 1 ? 'animal' : 'animals'}`}
           </Button>
         </div>
@@ -342,12 +406,17 @@ export default function WeighInClient({
                   <div key={r.animal.id}>
                     <p className="font-semibold text-foreground">
                       {r.animal.name}:{' '}
-                      {[r.weightGrams != null && `${r.weightGrams} g`, r.armLengthMm != null && `${r.armLengthMm} mm`]
+                      {[
+                        r.weightGrams != null && `${r.weightGrams} g`,
+                        r.armLengthMm != null && `${r.armLengthMm} mm`,
+                      ]
                         .filter(Boolean)
                         .join(', ')}
                     </p>
                     {r.warnings.map((w) => (
-                      <p key={w} className="text-foreground">{w}</p>
+                      <p key={w} className="text-foreground">
+                        {w}
+                      </p>
                     ))}
                   </div>
                 ))}

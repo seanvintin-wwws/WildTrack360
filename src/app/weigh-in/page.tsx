@@ -5,6 +5,7 @@ import { getUserRole } from '@/lib/rbac';
 import { getWeighInAnimals, recordableAnimalWhere } from '@/lib/weigh-in-server';
 import { sortByDue } from '@/lib/weigh-in';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import WeighInClient from './weigh-in-client';
 
 export const metadata = { title: 'Weigh-in - WildTrack360' };
@@ -26,7 +27,12 @@ export default async function WeighInPage({
   const animals = sortByDue(one.length > 0 ? one : all);
 
   return (
-    <div className="container mx-auto max-w-2xl p-4 sm:p-6">
+    <div
+      className={cn(
+        'container mx-auto max-w-2xl p-4 sm:p-6',
+        animals.length > 1 && 'lg:max-w-7xl min-[1700px]:max-w-[1700px]'
+      )}
+    >
       <h1 className="text-3xl font-bold">Weigh-in</h1>
       {animals.length === 0 ? (
         <p className="mt-4 text-lg text-muted-foreground">
@@ -44,7 +50,11 @@ export default async function WeighInPage({
               <Link href="/weigh-in">Weigh all {all.length} instead</Link>
             </Button>
           )}
-          <WeighInClient key={one.length > 0 ? onlyId : 'all'} animals={animals} draftKey={`weigh-in:${orgId}:${userId}`} />
+          <WeighInClient
+            key={one.length > 0 ? onlyId : 'all'}
+            animals={animals}
+            draftKey={`weigh-in:${orgId}:${userId}`}
+          />
         </>
       )}
     </div>

@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, Camera, FileText, LayoutGrid, List, NotebookPen, Scale } from 'lucide-react';
+import { Bell, Camera, FileText, NotebookPen, Scale } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { AnimalDot } from '@/components/animal-dot';
+import { LayoutToggle, useLayoutView } from '@/components/layout-toggle';
 import { SpeechButton } from '@/components/speech-button';
 import { useToast } from '@/hooks/use-toast';
 import { PHOTO_ACCEPT, preparePhotoForUpload, readUploadError } from '@/lib/upload-client';
@@ -35,10 +36,6 @@ const BIG = 'h-16 flex-col gap-1 text-base [&_svg]:!h-6 [&_svg]:!w-6';
 /** On a computer, list rows use slim buttons so every animal fits on one screen. */
 const BIG_IN_LIST = 'lg:h-11 lg:flex-row lg:gap-2 lg:px-3 lg:[&_svg]:!h-5 lg:[&_svg]:!w-5';
 
-/** Grid or list is a computer-only choice. Phones and tablets always get one column. */
-type View = 'grid' | 'list';
-const VIEW_KEY = 'my-animals-view';
-
 export default function MyAnimalsClient({
   animals,
   now,
@@ -56,24 +53,7 @@ export default function MyAnimalsClient({
   const [error, setError] = useState<string | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const photoFor = useRef<MyAnimal | null>(null);
-  const [view, setView] = useState<View>('grid');
-
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(VIEW_KEY) === 'list') setView('list');
-    } catch {
-      /* storage unavailable: stay on grid */
-    }
-  }, []);
-
-  const chooseView = (next: View) => {
-    setView(next);
-    try {
-      localStorage.setItem(VIEW_KEY, next);
-    } catch {
-      /* storage unavailable: lasts until the page is closed */
-    }
-  };
+  const [view, setView] = useLayoutView('my-animals-view');
 
   if (animals.length === 0) {
     return (
@@ -153,28 +133,7 @@ export default function MyAnimalsClient({
               Weigh them all
             </Link>
           </Button>
-          <div role="group" aria-label="Layout" className="hidden gap-2 lg:flex">
-            {(
-              [
-                ['grid', 'Grid', LayoutGrid],
-                ['list', 'List', List],
-              ] as const
-            ).map(([value, label, Icon]) => (
-              <Button
-                key={value}
-                variant="outline"
-                aria-pressed={view === value}
-                className={cn(
-                  'h-12 gap-2 text-base',
-                  view === value && 'border-primary bg-primary/10 text-primary'
-                )}
-                onClick={() => chooseView(value)}
-              >
-                <Icon />
-                {label}
-              </Button>
-            ))}
-          </div>
+          <LayoutToggle view={view} onChange={setView} />
         </div>
       )}
 
