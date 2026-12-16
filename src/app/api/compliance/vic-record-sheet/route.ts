@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { VicReportGenerator } from '@/lib/vic-report-generator'
+import { recordSheetHolder } from '@/lib/vic-record-sheet-holder'
 
 /**
  * One-button DEECA Wildlife Shelter Record Sheet export, filled into DEECA's own
@@ -76,7 +77,7 @@ export const GET = async (request: Request) => {
       // went out blank. If you add fields here, check schema.prisma
       // first and do not reintroduce a cast.
       organization: {
-        name: organization?.legalName,
+        name: recordSheetHolder(orgId, organization?.legalName),
         authorisationNumber: organization?.licenseNumber,
       },
       records: VicReportGenerator.rowsFromAnimals(animals),

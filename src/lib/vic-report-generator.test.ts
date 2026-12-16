@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { VicReportGenerator, victorianDay } from './vic-report-generator';
+import { recordSheetHolder } from './vic-record-sheet-holder';
 import { lookupVicSpeciesCode } from './vic-species-codes';
 import {
   VIC_CAUSE_CODES,
@@ -152,31 +153,22 @@ describe('VicReportGenerator.rowsFromAnimals', () => {
     expect(rows.map((r) => r.caseNumber)).toEqual(['B-11', 'B-9', 'B-10']);
   });
 
-  it('puts the release location and postcode in NOTES', () => {
-    expect(
-      row({
-        vicFateCode: '81',
-        releaseLocation: '2 Example Road, Gisborne VIC',
-        releaseSuburb: 'Gisborne',
-        releasePostcode: '3437',
-      }).notes
-    ).toBe('2 Example Road, Gisborne VIC 3437');
-    expect(row().notes).toBe('');
-  });
-
-  it('names the receiving shelter for transfers', () => {
-    expect(
-      row({ vicFateCode: '90', outcome: 'Transferred to other shelter (A Shelter)' }).notes
-    ).toBe('A Shelter');
-  });
-
-  it('says where the animal was found only when there is no postcode', () => {
-    expect(row({ rescuePostcode: null, vicFoundRef: null }).notes).toBe(
-      'Found: Example Park, Fairfield'
+  it('notes the suburb and postcode of a release away from where it was found', () => {
+    const release = {
+      releaseLocation: '2 Example Road, Gisborne VIC',
+      releaseSuburb: 'Gisborne',
+      releasePostcode: '3437',
+    };
+    expect(row({ vicFateCode: '81', ...release }).notes).toBe('Released: Gisborne 3437');
+    expect(row({ vicFateCode: '80', ...release }).notes).toBe('');
+    expect(row({ vicFateCode: '81', releaseLocation: 'Hill Reserve' }).notes).toBe(
+      'Released: Hill Reserve'
     );
   });
 
-  it('does not repeat a receiving shelter already named as the destination', () => {
+  it('leaves NOTES blank for animals in care, transferred or died', () => {
+    expect(row().notes).toBe('');
+    expect(row({ vicFateCode: '71' }).notes).toBe('');
     expect(
       row({
         vicFateCode: '90',
@@ -184,7 +176,11 @@ describe('VicReportGenerator.rowsFromAnimals', () => {
         releaseLocation: 'Hill Sanctuary',
         releasePostcode: '3999',
       }).notes
-    ).toBe('Pat, Hill Sanctuary 3444');
+    ).toBe('');
+  });
+
+  it('says where the animal was found only when there is no postcode', () => {
+    expect(row({ rescuePostcode: null, vicFoundRef: null }).notes).toBe('Found: Fairfield');
   });
 
   it("never copies the animal's own notes, which hold clinical and personal detail", () => {
@@ -339,13 +335,19 @@ describe('VicReportGenerator official template', () => {
     expect(full.getRow(9).height).toBe(36);
   });
 
-  it('centres short values and left-aligns wording, with headings to match', async () => {
+  it('centres every column from the headings down', async () => {
     const { ws } = await build([animal()]);
     for (const r of [9, 10, 11, 506]) {
       for (let c = 1; c <= 16; c++) {
-        const centred = 'CDEGIKLMO'.includes(String.fromCharCode(64 + c));
-        expect(ws.getCell(r, c).alignment?.horizontal).toBe(centred ? 'center' : 'left');
+        expect(ws.getCell(r, c).alignment?.horizontal).toBe('center');
       }
+    }
+  });
+
+  it("leaves out the form's developer credit", async () => {
+    const { wb } = await build([animal()]);
+    for (const sheet of wb.worksheets) {
+      sheet.eachRow((r) => expect(JSON.stringify(r.values)).not.toMatch(/Developed by|Myronuik/i));
     }
   });
 
@@ -361,5 +363,14 @@ describe('VicReportGenerator official template', () => {
     const blank = await build([], { name: '  ', authorisationNumber: null });
     expect(String(blank.ws.getCell('C6').value)).toContain('NOT SET');
     expect(String(blank.ws.getCell('H6').value)).toContain('NOT SET');
+  });
+});
+
+describe('recordSheetHolder', () => {
+  it('names the person holding the authorisation, else the registered name', () => {
+    expect(recordSheetHolder('org_3IdDKEYqHvK1KQYJVkVn2tZWS7H', 'A Shelter Inc')).toBe(
+      'Sean Vintin'
+    );
+    expect(recordSheetHolder('org_other', 'A Shelter Inc')).toBe('A Shelter Inc');
   });
 });

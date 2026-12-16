@@ -3,7 +3,6 @@ import path from 'node:path';
 import type { Animal } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { lookupVicSpeciesCode } from './vic-species-codes';
-import { VIC_FATE_CATEGORY } from './vic-picklists';
 
 /**
  * Fills in DEECA's own Electronic Wildlife Shelter Record Sheet.
@@ -22,8 +21,9 @@ import { VIC_FATE_CATEGORY } from './vic-picklists';
  * Deliberate departures from the blank form, all for legibility:
  *   - code formulas show blank rather than #N/A where nothing is selected
  *   - columns A, F, H and J are wider so the values are not cut off
- *   - codes, dates, sex and postcode are centred and wording is left-aligned,
- *     with headings to match; the blank form mixes left and right
+ *   - everything from the column headings down is centred; the blank form
+ *     mixes left and right
+ *   - the form's "Developed by" credit (G2) is left out
  *   - dates are day/month/year, and printing covers every filled row
  */
 export const VIC_RECORD_SHEET_TEMPLATE = 'src/lib/templates/deeca-record-sheet-template.xlsx';
@@ -34,10 +34,6 @@ const FIRST_ROW = 10;
 /** Last ruled row on the official form. */
 const TEMPLATE_LAST_ROW = 506;
 const LAST_COLUMN = 16; // P
-/** Short values (codes, dates, sex, postcode) are centred; wording is left-aligned. */
-const CENTRED_COLUMNS = new Set(['C', 'D', 'E', 'G', 'I', 'K', 'L', 'M', 'O']);
-const alignmentFor = (column: number) =>
-  CENTRED_COLUMNS.has(String.fromCharCode(64 + column)) ? 'center' : 'left';
 const DATE_FORMAT = 'dd/mm/yyyy';
 const TIME_ZONE = 'Australia/Melbourne';
 
@@ -73,7 +69,7 @@ export interface VicShelterRecordRow {
 export interface VicReportData {
   reportingPeriod: { startDate: Date; endDate: Date };
   organization: {
-    /** OrganisationSettings.legalName */
+    /** Who holds the authorisation (see vic-record-sheet-holder.ts). */
     name?: string | null;
     /** OrganisationSettings.licenseNumber */
     authorisationNumber?: string | null;
@@ -114,35 +110,35 @@ function joinPlace(...parts: (string | null | undefined)[]): string {
   }, '');
 }
 
+/** Released alive, not at location found. */
+const RELEASED_ELSEWHERE = '81';
+
 /**
- * NOTES holds what DEECA's guide asks for there, the release location and
- * postcode, or who received a transferred animal. It is one line, so every row
- * keeps the official height. The animal's own notes are never copied in, as
- * they hold clinical detail and finders' names and numbers.
+ * NOTES is blank unless the form would otherwise miss something Condition 23
+ * requires, since the shelter wants DEECA given the minimum and no more:
+ *   - where an animal was released, if not where it was found. The form has no
+ *     column for it. Suburb and postcode only, as for Found.
+ *   - where it was found, if there is no postcode for the Found column.
+ * Transfers need no note, as the Status/Fate column covers them. The animal's
+ * own notes stay in WildTrack360 and are never copied in.
  */
 function buildNotes(animal: Animal, foundPostcode: string): string {
-  const destination = [
-    animal.releaseLocation ?? animal.releaseAddress,
-    animal.releaseSuburb,
-    animal.releasePostcode,
-  ];
-  const category = VIC_FATE_CATEGORY[animal.vicFateCode ?? ''];
-  // Outcomes are recorded as "Transferred to other shelter (Name)".
-  const recipient =
-    category === 'transferred' ? clean(animal.outcome).match(/\((.+)\)\s*$/)?.[1] : '';
-  const wentTo =
-    category === 'released' || category === 'transferred'
-      ? joinPlace(recipient, ...destination)
+  const released =
+    clean(animal.vicFateCode) === RELEASED_ELSEWHERE
+      ? joinPlace(
+          clean(animal.releaseSuburb) || (animal.releaseLocation ?? animal.releaseAddress),
+          animal.releasePostcode
+        )
       : '';
-  // The Found column takes a postcode. Without one, say where here instead.
   const found = foundPostcode
     ? ''
     : joinPlace(
-        animal.rescueLocation ?? animal.rescueAddress,
-        animal.rescueSuburb,
+        clean(animal.rescueSuburb) || (animal.rescueLocation ?? animal.rescueAddress),
         animal.vicFoundRef
       );
-  return [found && `Found: ${found}`, wentTo].filter(Boolean).join('; ');
+  return [found && `Found: ${found}`, released && `Released: ${released}`]
+    .filter(Boolean)
+    .join('; ');
 }
 
 /**
@@ -213,10 +209,11 @@ export class VicReportGenerator {
     const lastFilledRow = FIRST_ROW + this.data.records.length - 1;
     const lastRow = Math.max(TEMPLATE_LAST_ROW, lastFilledRow);
 
+    ws.getCell('G2').value = null; // "Developed by ..." credit
     this.fillHeading(ws);
     for (let c = 1; c <= LAST_COLUMN; c++) {
       restyle(ws.getCell(FIRST_ROW - 1, c), {
-        alignment: { horizontal: alignmentFor(c), vertical: 'middle', wrapText: true },
+        alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
       });
     }
     for (let r = FIRST_ROW; r <= lastRow; r++) {
@@ -321,7 +318,7 @@ export class VicReportGenerator {
     for (let c = 1; c <= LAST_COLUMN; c++) {
       const isNotes = c === LAST_COLUMN;
       restyle(row.getCell(c), {
-        alignment: { horizontal: alignmentFor(c), vertical: 'middle', shrinkToFit: isNotes },
+        alignment: { horizontal: 'center', vertical: 'middle', shrinkToFit: isNotes },
       });
     }
     if (!record) return;
