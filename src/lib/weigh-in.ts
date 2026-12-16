@@ -150,6 +150,11 @@ export interface SpokenResult {
   problems: string[];
 }
 
+/** What a spoken round holds. 'both' expects the weight first, then the forearm. */
+export type SpokenMode = 'both' | 'arm' | 'weight';
+
+const ARM_WORD = /\b(?:fore ?|for |four )?arms?\b/;
+
 /** Lower case, with the mistakes phones commonly make with colour names. */
 function normaliseSpeech(text: string): string {
   return text
@@ -172,12 +177,15 @@ const NUMBER =
  *
  * Deliberately simple: after each animal's name, the first bare number is the
  * weight and the second is the forearm, unless a unit or the word "forearm" or
- * "weight" says otherwise. The result only fills in the boxes on screen, so a
+ * "weight" says otherwise. In a forearm-only or weight-only round every bare
+ * number is that one thing. Starting with "forearms" before the first name does
+ * the same. The result only fills in the boxes on screen, so a
  * person always sees it before anything is saved.
  */
 export function parseSpokenWeighIns(
   text: string,
-  animals: readonly { id: string; name: string }[]
+  animals: readonly { id: string; name: string }[],
+  mode: SpokenMode = 'both'
 ): SpokenResult {
   const said = normaliseSpeech(text);
   const problems: string[] = [];
@@ -205,6 +213,8 @@ export function parseSpokenWeighIns(
     return { entries: [], problems: [`No animal names heard in "${text.trim()}"`] };
   }
   const before = said.slice(0, hits[0].start);
+  const only: SpokenMode =
+    mode !== 'both' ? mode : ARM_WORD.test(before) && !/weigh/.test(before) ? 'arm' : 'both';
   if (/\d/.test(before)) problems.push(`Not sure which animal "${before.trim()}" was for`);
 
   const entries = new Map<string, SpokenResult['entries'][number]>();
@@ -224,18 +234,24 @@ export function parseSpokenWeighIns(
     let previous: 'weight' | 'arm' | null = null;
     let cursor = 0;
     let extra = false;
+    let clash: [number, number] | null = null;
     for (const m of found) {
       const lead = segment.slice(cursor, m.index);
       cursor = m.index + m[0].length;
       const unit = m[2] ?? '';
       let value = Number(m[1]);
       let field: 'weight' | 'arm';
-      if (/\b(no|sorry|correction|actually|make that)\b/.test(lead) && previous && !/\barm|forearm|weigh/.test(lead)) {
+      if (/\b(no|sorry|correction|actually|make that)\b/.test(lead) && previous && !ARM_WORD.test(lead) && !/\bweigh/.test(lead)) {
         field = previous;
-      } else if (/^(mm|mil|cm|cent)/.test(unit) || /\b(fore ?arm|for arm|four arm|arm)\b/.test(lead)) {
+      } else if (/^(mm|mil|cm|cent)/.test(unit) || ARM_WORD.test(lead)) {
         field = 'arm';
       } else if (/^(k|g)/.test(unit) || /\bweigh/.test(lead)) {
         field = 'weight';
+      } else if (only !== 'both') {
+        // Two different numbers for one measurement: never pick one silently.
+        const already = only === 'arm' ? arm : weight;
+        if (already != null && already !== Number(m[1])) clash = [already, Number(m[1])];
+        field = only;
       } else if (weight == null) {
         field = 'weight';
       } else if (arm == null) {
@@ -255,6 +271,13 @@ export function parseSpokenWeighIns(
       if (field === 'weight') weight = value;
       else arm = value;
       previous = field;
+    }
+    if (clash) {
+      problems.push(
+        `${label}: heard both ${clash[0]} and ${clash[1]} for the ${only === 'arm' ? 'forearm' : 'weight'}. Please type the right one`
+      );
+      if (only === 'arm') arm = null;
+      else weight = null;
     }
     if (extra) problems.push(`${label}: heard more than two numbers, please check`);
     if (weight == null && arm == null) return;

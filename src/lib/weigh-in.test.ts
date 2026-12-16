@@ -6,6 +6,7 @@ import {
   parseSpokenWeighIns,
   readBackText,
   sortByDue,
+  type SpokenMode,
   type WeighInPoint,
 } from './weigh-in';
 
@@ -84,8 +85,8 @@ describe('parseSpokenWeighIns', () => {
   const animals = ['Glitter Green', 'Green', 'Light Blue', 'Pink', 'Grey', 'Red', 'Wood Duck 40'].map(
     (name, i) => ({ id: `a${i}`, name })
   );
-  const parse = (t: string) => {
-    const r = parseSpokenWeighIns(t, animals);
+  const parse = (t: string, mode?: SpokenMode) => {
+    const r = parseSpokenWeighIns(t, animals, mode);
     return {
       problems: r.problems,
       entries: Object.fromEntries(
@@ -136,6 +137,41 @@ describe('parseSpokenWeighIns', () => {
     expect(parse('50 pink 190').problems[0]).toContain('Not sure which animal');
     expect(parse('pink 190112')).toMatchObject({ entries: {} });
     expect(parse('pink 190 112 60').problems[0]).toContain('more than two numbers');
+  });
+
+  it('puts every bare number in the forearm for a forearm-only round', () => {
+    const round = 'glitter green 116 green 107 gray 123 light blue 104 pink 111 point 5';
+    const want = {
+      problems: [],
+      entries: {
+        'Glitter Green': [null, 116],
+        Green: [null, 107],
+        Grey: [null, 123],
+        'Light Blue': [null, 104],
+        Pink: [null, 111.5],
+      },
+    };
+    expect(parse(round, 'arm')).toEqual(want);
+    expect(parse(`forearms ${round}`)).toEqual(want);
+    expect(parse(`for arms only ${round}`)).toEqual(want);
+  });
+
+  it('asks instead of choosing when it hears two forearms for one animal', () => {
+    const r = parse('light blue 104 109 pink 111', 'arm');
+    expect(r.entries).toEqual({ Pink: [null, 111] });
+    expect(r.problems).toEqual([
+      'Light Blue: heard both 104 and 109 for the forearm. Please type the right one',
+    ]);
+    expect(parse('light blue 104 sorry 109', 'arm').entries).toEqual({ 'Light Blue': [null, 109] });
+    expect(parse('light blue forearm 104', 'arm').entries).toEqual({ 'Light Blue': [null, 104] });
+  });
+
+  it('still believes a spoken unit or word over the chosen round', () => {
+    expect(parse('pink 190 grams 114', 'arm').entries).toEqual({ Pink: [190, 114] });
+    expect(parse('pink 190 grey forearm 118', 'weight').entries).toEqual({
+      Pink: [190, null],
+      Grey: [null, 118],
+    });
   });
 
   it('will not choose between two animals with the same name', () => {

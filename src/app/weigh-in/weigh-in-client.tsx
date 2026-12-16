@@ -33,6 +33,7 @@ import {
   parseMeasurement,
   parseSpokenWeighIns,
   readBackText,
+  type SpokenMode,
 } from '@/lib/weigh-in';
 import type { WeighInAnimal } from '@/lib/weigh-in-server';
 
@@ -44,6 +45,12 @@ function timestampFor(day: string): string {
   const now = new Date();
   return day === sydneyDate(now) ? now.toISOString() : new Date(`${day}T02:00:00Z`).toISOString();
 }
+
+const SPOKEN_EXAMPLE: Record<SpokenMode, [string, string]> = {
+  both: ['190, forearm 112', '204, forearm 115'],
+  arm: ['112', '115'],
+  weight: ['190', '204'],
+};
 
 /** On a computer, list rows put the label beside a slimmer box. */
 const FIELD_IN_LIST = 'lg:mt-0 lg:h-11 lg:!text-xl';
@@ -57,6 +64,8 @@ export default function WeighInClient({
 }) {
   const [view, setView] = useLayoutView('weigh-in-view');
   const router = useRouter();
+  // Not remembered on purpose: a left-over choice would put weights in the wrong box.
+  const [mode, setMode] = useState<SpokenMode>('both');
   const [boxes, setBoxes] = useState<Boxes>({});
   const [day, setDay] = useState('');
   const [today, setToday] = useState('');
@@ -121,7 +130,7 @@ export default function WeighInClient({
   const warned = filled.filter((r) => r.warnings.length > 0);
 
   const useSpoken = (text: string) => {
-    const { entries, problems: heard } = parseSpokenWeighIns(text, animals);
+    const { entries, problems: heard } = parseSpokenWeighIns(text, animals, mode);
     setProblems(heard);
     for (const e of entries) {
       update(e.id, {
@@ -204,11 +213,48 @@ export default function WeighInClient({
 
       <div className="space-y-2">
         <div className={cn(wide && 'lg:max-w-2xl')}>
-          <SpeechButton label="Say the weights" onText={useSpoken} />
+          <div
+            role="group"
+            aria-label="What are you measuring?"
+            className="mb-2 grid grid-cols-3 gap-2"
+          >
+            {(
+              [
+                ['both', 'Both'],
+                ['arm', 'Forearm only'],
+                ['weight', 'Weight only'],
+              ] as const
+            ).map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                variant="outline"
+                aria-pressed={mode === value}
+                className={cn(
+                  'h-12 whitespace-normal px-2 text-base leading-tight',
+                  mode === value && 'border-primary bg-primary/10 text-primary'
+                )}
+                onClick={() => setMode(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <SpeechButton
+            key={mode}
+            label={
+              mode === 'arm'
+                ? 'Say the forearms'
+                : mode === 'weight'
+                  ? 'Say the weights'
+                  : 'Say the weights and forearms'
+            }
+            onText={useSpoken}
+          />
         </div>
         <p className="text-base text-muted-foreground">
-          For example: “{animals[0].name} 190, forearm 112”
-          {animals[1] ? `, then “${animals[1].name} 204, forearm 115”.` : '.'}
+          For example: “{animals[0].name} {SPOKEN_EXAMPLE[mode][0]}”
+          {animals[1] ? `, then “${animals[1].name} ${SPOKEN_EXAMPLE[mode][1]}”.` : '.'}
         </p>
       </div>
 
