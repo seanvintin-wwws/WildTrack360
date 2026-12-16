@@ -662,7 +662,7 @@ function AdminCoordinatorView({
         <p className="text-sm text-muted-foreground">
           {jurisdiction === 'NATIONAL'
             ? 'Manage release checklists for your animals. State-specific compliance features are available when a jurisdiction is configured.'
-            : 'View compliance overview, registers, hygiene logs, incident reports, and release checklists. Generate reports for your organization.'}
+            : 'View compliance overview, registers and release checklists. Generate reports for your organization.'}
         </p>
       </div>
     </>

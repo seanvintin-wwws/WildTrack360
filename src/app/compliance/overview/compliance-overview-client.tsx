@@ -3,7 +3,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { 
   CheckCircle, 
   AlertTriangle, 
@@ -14,7 +13,6 @@ import {
   FileText,
   TrendingUp,
   TrendingDown,
-  Activity,
   Home,
   ArrowLeft
 } from "lucide-react";
@@ -130,34 +128,6 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
 
   const criticalIncidents = incidentReports.filter((i: any) => i.type === 'Escape' || i.type === 'Injury');
 
-  // Overall compliance score calculation - jurisdiction-aware
-  const complianceFactors = [
-    { 
-      name: 'Licence Compliance', 
-      score: Math.max(0, 100 - (expiredLicences.length * 20)),
-      required: isFormRequired('carer-licence', jurisdiction)
-    },
-    { 
-      name: 'Hygiene Compliance', 
-      score: avgHygieneScore,
-      required: isFormRequired('hygiene-log', jurisdiction)
-    },
-    { 
-      name: 'Release Compliance', 
-      score: complianceConfig.distanceRequirements.enforced 
-        ? (releaseChecklists.filter((r: any) => r.within10km).length > 0 ? 100 : 80)
-        : 100,
-      required: isFormRequired('release-checklist', jurisdiction)
-    },
-    { 
-      name: 'Incident Management', 
-      score: criticalIncidents.length === 0 ? 100 : Math.max(60, 100 - (criticalIncidents.length * 10)),
-      required: isFormRequired('incident-report', jurisdiction)
-    }
-  ].filter(factor => factor.required); // Only include factors required for this jurisdiction
-
-  const overallCompliance = Math.round(complianceFactors.reduce((sum, factor) => sum + factor.score, 0) / complianceFactors.length);
-
   return (
     <div className="container mx-auto p-4 sm:p-6 space-y-6">
       <div className="space-y-4">
@@ -206,43 +176,6 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
               
               yPosition += 20;
               
-              // Overall Compliance Score
-              doc.setFontSize(16);
-              doc.setFont('helvetica', 'bold');
-              doc.text('Overall Compliance Score', margin, yPosition);
-              
-              yPosition += 10;
-              doc.setFontSize(24);
-              doc.setTextColor(overallCompliance >= 90 ? 0 : overallCompliance >= 75 ? 128 : 255, 0, 0);
-              doc.text(`${overallCompliance}%`, margin, yPosition);
-              doc.setTextColor(0, 0, 0);
-              
-              yPosition += 15;
-              
-              // Compliance Factors
-              doc.setFontSize(14);
-              doc.setFont('helvetica', 'bold');
-              doc.text('Compliance Factors', margin, yPosition);
-              
-              yPosition += 10;
-              doc.setFontSize(10);
-              doc.setFont('helvetica', 'normal');
-              
-              complianceFactors.forEach(factor => {
-                if (yPosition > 250) {
-                  doc.addPage();
-                  yPosition = 20;
-                }
-                
-                                 const scoreColor = factor.score >= 90 ? [0, 128, 0] : factor.score >= 75 ? [255, 165, 0] : [255, 0, 0];
-                 doc.setTextColor(scoreColor[0], scoreColor[1], scoreColor[2]);
-                doc.text(`${factor.name}: ${factor.score}%`, margin + 10, yPosition);
-                doc.setTextColor(0, 0, 0);
-                yPosition += 7;
-              });
-              
-              yPosition += 10;
-              
               // Key Metrics
               doc.setFontSize(14);
               doc.setFont('helvetica', 'bold');
@@ -256,9 +189,15 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
                 `Active Carers: ${carers.length}`,
                 `Animals in Care: ${animalsInCare.length}`,
                 `Successfully Released: ${releasedAnimals.length}`,
-                `Hygiene Compliance: ${avgHygieneScore}%`,
-                `Critical Incidents: ${criticalIncidents.length}`,
-                `Total Incidents: ${incidentReports.length}`
+                ...(isFormRequired('hygiene-log', jurisdiction)
+                  ? [`Hygiene Compliance: ${avgHygieneScore}%`]
+                  : []),
+                ...(isFormRequired('incident-report', jurisdiction)
+                  ? [
+                      `Critical Incidents: ${criticalIncidents.length}`,
+                      `Total Incidents: ${incidentReports.length}`,
+                    ]
+                  : []),
               ];
               
               metrics.forEach(metric => {
@@ -290,7 +229,7 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
                     yPosition = 20;
                   }
                   doc.setTextColor(255, 0, 0);
-                  doc.text(`Expired Licences: ${expiredLicences.length}`, margin + 10, yPosition);
+                  doc.text(`Expired Authorisations: ${expiredLicences.length}`, margin + 10, yPosition);
                   yPosition += 7;
                   
                   expiredLicences.forEach((carer: any) => {
@@ -310,7 +249,7 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
                     yPosition = 20;
                   }
                   doc.setTextColor(255, 165, 0);
-                  doc.text(`Licences Expiring Soon: ${expiringLicences.length}`, margin + 10, yPosition);
+                  doc.text(`Authorisations Expiring Soon: ${expiringLicences.length}`, margin + 10, yPosition);
                   yPosition += 7;
                   
                   expiringLicences.forEach((carer: any) => {
@@ -366,65 +305,6 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
           </Button>
         </div>
       </div>
-
-      {/* Overall Compliance Score */}
-      <Card className="border-2">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Activity className="h-6 w-6" />
-            Overall Compliance Score
-          </CardTitle>
-          <CardDescription>
-            Comprehensive compliance assessment across all {jurisdiction} requirements
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div>
-              <div className="flex items-center gap-4 mb-4">
-                <div className="text-4xl font-bold">
-                  {overallCompliance}%
-                </div>
-                <div>
-                  <Badge 
-                    variant={
-                      overallCompliance >= 90 ? 'secondary' :
-                      overallCompliance >= 75 ? 'outline' : 'destructive'
-                    }
-                    className="text-lg"
-                  >
-                    {overallCompliance >= 90 ? 'Excellent' :
-                     overallCompliance >= 75 ? 'Good' : 'Needs Attention'}
-                  </Badge>
-                </div>
-              </div>
-              <Progress value={overallCompliance} className="h-3" />
-              <p className="text-sm text-muted-foreground mt-2">
-                Based on licence compliance, hygiene standards, release protocols, and incident management
-              </p>
-            </div>
-            <div className="space-y-3">
-              {complianceFactors.map((factor, index) => (
-                <div key={index} className="flex items-center justify-between">
-                  <span className="text-sm font-medium">{factor.name}</span>
-                  <div className="flex items-center gap-2">
-                    <div className="w-20 bg-gray-200 rounded-full h-2">
-                      <div 
-                        className={`h-2 rounded-full ${
-                          factor.score >= 90 ? 'bg-green-600' :
-                          factor.score >= 75 ? 'bg-yellow-600' : 'bg-red-600'
-                        }`}
-                        style={{ width: `${factor.score}%` }}
-                      ></div>
-                    </div>
-                    <span className="text-sm font-medium w-8">{factor.score}%</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -488,6 +368,7 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
           </Card>
         )}
 
+        {isFormRequired('incident-report', jurisdiction) && (
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
@@ -504,6 +385,7 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
             </div>
           </CardContent>
         </Card>
+        )}
       </div>
 
       {/* Alerts and Warnings */}
@@ -513,7 +395,7 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-red-800">
                 <XCircle className="h-5 w-5" />
-                Expired Licences
+                Expired Authorisations
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -543,7 +425,7 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-orange-800">
                 <AlertTriangle className="h-5 w-5" />
-                Licences Expiring Soon
+                Authorisations Expiring Soon
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -651,7 +533,7 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
                   <div>
                       <div className="font-medium">{carer.name}</div>
                     <div className="text-sm text-muted-foreground">
-                        Licence expires {carer.licenseExpiry || ''}
+                        Authorisation expires {carer.licenseExpiry || ''}
                     </div>
                   </div>
                   <Badge variant="outline" className="text-xs">

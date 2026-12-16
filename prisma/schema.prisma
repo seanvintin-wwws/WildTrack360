@@ -188,6 +188,9 @@ model CarerProfile {
   specialties   String[] // Array of specialty areas
   notes         String?
   active        Boolean   @default(true)
+  // Lives at the shelter. A DEECA authorisation is tied to an address, so this
+  // person can't hold a foster carer authorisation of their own there.
+  atShelterAddress Boolean @default(false) @map("at_shelter_address")
 
   // NSW-specific fields
   streetAddress              String?   @map("street_address")

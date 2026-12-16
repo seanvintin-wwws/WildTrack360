@@ -57,6 +57,7 @@ export async function getEnrichedCarers(orgId: string): Promise<EnrichedCarer[]>
         specialties: profile?.specialties ?? [],
         notes: profile?.notes ?? null,
         active: profile?.active ?? true,
+        atShelterAddress: profile?.atShelterAddress ?? false,
         // ABLV / rabies protection. These must be listed explicitly: this
         // function hand-builds its result rather than spreading the profile,
         // so a new column stays invisible to every consumer of /api/carers
@@ -116,6 +117,7 @@ export async function getEnrichedCarer(userId: string, orgId: string): Promise<E
     specialties: profile?.specialties ?? [],
     notes: profile?.notes ?? null,
     active: profile?.active ?? true,
+    atShelterAddress: profile?.atShelterAddress ?? false,
     // Must be listed here as well as in getEnrichedCarers: this function
     // hand-builds its result, so an omitted column returns undefined from
     // /api/carers/[id]. The carer edit form reads that endpoint and writes

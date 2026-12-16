@@ -30,6 +30,8 @@ export interface EnrichedCarer {
   specialties: string[];
   notes: string | null;
   active: boolean;
+  /** Lives at the shelter, so can't hold their own (address-based) authorisation. */
+  atShelterAddress?: boolean;
   streetAddress: string | null;
   suburb: string | null;
   state: string | null;

@@ -1,21 +1,33 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { User, Download, ArrowLeft, Award, Shield, Home, Calendar, MapPin } from "lucide-react";
-import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import { auth } from "@/lib/clerk-server";
-import { clerkClient } from "@/lib/clerk-server";
-import { Table, TableHead, TableHeader, TableRow, TableCell, TableBody } from "@/components/ui/table";
-import { FileText, XCircle, AlertTriangle, CheckCircle } from "lucide-react";
-import { ensureUserInOrg } from "@/lib/authz";
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { User, Download, ArrowLeft, Award, Shield, Home, Calendar, MapPin } from 'lucide-react';
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import { prisma } from '@/lib/prisma';
+import { auth } from '@/lib/clerk-server';
+import { clerkClient } from '@/lib/clerk-server';
+import {
+  Table,
+  TableHead,
+  TableHeader,
+  TableRow,
+  TableCell,
+  TableBody,
+} from '@/components/ui/table';
+import { FileText, XCircle, AlertTriangle, CheckCircle } from 'lucide-react';
+import { ensureUserInOrg } from '@/lib/authz';
 
 interface CarerDetailPageProps {
   params: Promise<{
     id: string;
   }>;
+}
+
+/** Day/month/year in Victoria, whatever time zone the server runs in. */
+function formatDay(date: Date | string | null | undefined): string | null {
+  if (!date) return null;
+  return new Date(date).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne' });
 }
 
 export default async function CarerDetailPage({ params }: CarerDetailPageProps) {
@@ -41,8 +53,10 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
   if (!profile && !clerkUser) notFound();
   if (!clerkUser) notFound();
 
-  const carerName = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' ') ||
-    clerkUser.emailAddresses[0]?.emailAddress || 'Unknown';
+  const carerName =
+    [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(' ') ||
+    clerkUser.emailAddresses[0]?.emailAddress ||
+    'Unknown';
   const carerEmail = clerkUser.emailAddresses[0]?.emailAddress || 'No email';
 
   const trainingRecords = profile?.trainings ?? [];
@@ -51,10 +65,35 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
     where: { carerId: id, clerkOrganizationId: orgId },
     orderBy: { dateFound: 'desc' },
   });
-  const animalsInCare = carerAnimals.filter(a => a.status === 'IN_CARE');
-  const releasedAnimals = carerAnimals.filter(a => a.status === 'RELEASED');
+  const animalsInCare = carerAnimals.filter((a) => a.status === 'IN_CARE');
+  const releasedAnimals = carerAnimals.filter((a) => a.status === 'RELEASED');
 
-  const computeAnimalAge = (dateOfBirth: Date | string | null | undefined, fallbackAge?: string | null): string => {
+  const specialties = profile?.specialties ?? [];
+  const expiredTraining = trainingRecords.filter(
+    (t) => t.expiryDate && new Date(t.expiryDate) < new Date()
+  ).length;
+
+  /** Only what the app can check: whether the recorded expiry date has passed. */
+  const authorisation = (() => {
+    if (!profile?.licenseNumber && profile?.atShelterAddress) {
+      return { label: 'Lives at shelter address', state: 'none' };
+    }
+    if (!profile?.licenseNumber || !profile.licenseExpiry) {
+      return {
+        label: profile?.licenseNumber ? 'No expiry recorded' : 'None recorded',
+        state: 'none',
+      };
+    }
+    const days = (new Date(profile.licenseExpiry).getTime() - Date.now()) / 86_400_000;
+    if (days < 0) return { label: 'Expired', state: 'expired' };
+    if (days < 30) return { label: 'Expiring soon', state: 'soon' };
+    return { label: 'Current', state: 'ok' };
+  })();
+
+  const computeAnimalAge = (
+    dateOfBirth: Date | string | null | undefined,
+    fallbackAge?: string | null
+  ): string => {
     if (dateOfBirth) {
       const dob = typeof dateOfBirth === 'string' ? new Date(dateOfBirth) : dateOfBirth;
       if (!isNaN(dob.getTime())) {
@@ -76,7 +115,7 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
         return `${Math.max(days, 0)}d`;
       }
     }
-    return (fallbackAge && fallbackAge.trim()) ? fallbackAge : '—';
+    return fallbackAge && fallbackAge.trim() ? fallbackAge : '—';
   };
 
   return (
@@ -101,7 +140,9 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={`/compliance/carers/${id}/edit`}>
-            <Button size="sm" className="sm:h-9 sm:px-4">Edit Profile</Button>
+            <Button size="sm" className="sm:h-9 sm:px-4">
+              Edit Profile
+            </Button>
           </Link>
         </div>
       </div>
@@ -114,22 +155,38 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Shield className="h-5 w-5" />
-                License Information
+                Authorisation details
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground">Licence Number</label>
-                  <p className="text-lg font-mono">{profile?.licenseNumber || '—'}</p>
+                  <label className="text-sm font-medium text-muted-foreground">
+                    Authorisation number
+                  </label>
+                  <p className="text-lg font-mono">
+                    {profile?.licenseNumber ||
+                      (profile?.atShelterAddress
+                        ? 'None: lives at shelter address'
+                        : 'None recorded')}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Expiry</label>
+                  <p className="text-lg">
+                    {formatDay(profile?.licenseExpiry) ??
+                      (profile?.atShelterAddress ? '—' : 'None recorded')}
+                  </p>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">Active</label>
-                  <Badge variant="outline" className="text-sm">{profile?.active !== false ? 'Yes' : 'No'}</Badge>
+                  <Badge variant="outline" className="ml-2 text-sm">
+                    {profile?.active !== false ? 'Yes' : 'No'}
+                  </Badge>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">Jurisdiction</label>
-                  <Badge variant="outline" className="text-sm">
+                  <Badge variant="outline" className="ml-2 text-sm">
                     {profile?.jurisdiction || '—'}
                   </Badge>
                 </div>
@@ -137,27 +194,29 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
             </CardContent>
           </Card>
 
-          {/* Specialties */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Award className="h-5 w-5" />
-                Specialties
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap gap-2">
-                {(profile?.specialties || []).map((sp, index) => (
-                  <Badge key={index} variant="secondary" className="text-sm">
-                    {sp}
-                  </Badge>
-                ))}
-              </div>
-              <p className="text-sm text-muted-foreground mt-3">
-                Areas of expertise for the carer.
-              </p>
-            </CardContent>
-          </Card>
+          {/* Specialties: hidden until the carer has one (add them under Edit Profile) */}
+          {specialties.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Award className="h-5 w-5" />
+                  Specialties
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-wrap gap-2">
+                  {specialties.map((sp, index) => (
+                    <Badge key={index} variant="secondary" className="text-sm">
+                      {sp}
+                    </Badge>
+                  ))}
+                </div>
+                <p className="text-sm text-muted-foreground mt-3">
+                  What this carer is experienced with.
+                </p>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Training History */}
           <Card>
@@ -181,28 +240,35 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
                 <TableBody>
                   {trainingRecords.length > 0 ? (
                     trainingRecords.map((training) => {
-                      const isExpired = training.expiryDate && new Date(training.expiryDate) < new Date();
-                      const isExpiringSoon = training.expiryDate &&
+                      const isExpired =
+                        training.expiryDate && new Date(training.expiryDate) < new Date();
+                      const isExpiringSoon =
+                        training.expiryDate &&
                         !isExpired &&
-                        new Date(training.expiryDate).getTime() < Date.now() + 30 * 24 * 60 * 60 * 1000;
+                        new Date(training.expiryDate).getTime() <
+                          Date.now() + 30 * 24 * 60 * 60 * 1000;
 
                       return (
                         <TableRow key={training.id}>
                           <TableCell className="font-medium">{training.courseName}</TableCell>
                           <TableCell>{training.provider || '—'}</TableCell>
-                          <TableCell>{new Date(training.date).toLocaleDateString()}</TableCell>
+                          <TableCell>{formatDay(training.date)}</TableCell>
                           <TableCell>
-                            {training.expiryDate
-                              ? new Date(training.expiryDate).toLocaleDateString()
-                              : 'No expiry'}
+                            {training.expiryDate ? formatDay(training.expiryDate) : 'No expiry'}
                           </TableCell>
                           <TableCell>
                             {isExpired ? (
-                              <Badge variant="destructive" className="text-xs">Expired</Badge>
+                              <Badge variant="destructive" className="text-xs">
+                                Expired
+                              </Badge>
                             ) : isExpiringSoon ? (
-                              <Badge variant="outline" className="text-xs text-orange-600">Expiring Soon</Badge>
+                              <Badge variant="outline" className="text-xs text-orange-600">
+                                Expiring Soon
+                              </Badge>
                             ) : (
-                              <Badge variant="secondary" className="text-xs">Valid</Badge>
+                              <Badge variant="secondary" className="text-xs">
+                                Valid
+                              </Badge>
                             )}
                           </TableCell>
                         </TableRow>
@@ -232,11 +298,15 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
               {animalsInCare.length > 0 ? (
                 <div className="space-y-3">
                   {animalsInCare.map((animal) => (
-                    <div key={animal.id} className="flex items-center justify-between p-3 bg-gray-50 rounded">
+                    <div
+                      key={animal.id}
+                      className="flex items-center justify-between p-3 bg-gray-50 rounded"
+                    >
                       <div>
                         <div className="font-medium">{animal.name}</div>
                         <div className="text-sm text-muted-foreground">
-                          {animal.species} • {computeAnimalAge((animal as any).dateOfBirth, (animal as any).age)}
+                          {animal.species} •{' '}
+                          {computeAnimalAge((animal as any).dateOfBirth, (animal as any).age)}
                         </div>
                       </div>
                       <Link href={`/animals/${animal.id}`}>
@@ -256,50 +326,33 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
 
         {/* Sidebar */}
         <div className="space-y-6">
-          {/* Compliance Status */}
+          {/* At a glance. No overall score: the app can't judge compliance. */}
           <Card>
             <CardHeader>
-              <CardTitle>Compliance Status</CardTitle>
+              <CardTitle>At a glance</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm">Licence Status</span>
-                  {(() => {
-                    if (!profile?.licenseExpiry) {
-                      return <CheckCircle className="h-4 w-4 text-green-600" />;
-                    }
-                    const expiryTime = new Date(profile.licenseExpiry).getTime();
-                    const now = Date.now();
-                    const thresholdDays = 30;
-                    if (expiryTime < now) {
-                      return <XCircle className="h-4 w-4 text-red-600" />;
-                    }
-                    if (expiryTime < now + thresholdDays * 24 * 60 * 60 * 1000) {
-                      return <AlertTriangle className="h-4 w-4 text-orange-600" />;
-                    }
-                    return <CheckCircle className="h-4 w-4 text-green-600" />;
-                  })()}
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm">Training Current</span>
-                  <CheckCircle className="h-4 w-4 text-green-600" />
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm">Species Authorised</span>
-                  <CheckCircle className="h-4 w-4 text-green-600" />
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm">Documentation</span>
-                  <CheckCircle className="h-4 w-4 text-green-600" />
-                </div>
+            <CardContent className="space-y-3 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span>Authorisation</span>
+                <span className="flex items-center gap-2">
+                  {authorisation.label}
+                  {authorisation.state === 'ok' && (
+                    <CheckCircle className="h-4 w-4 text-green-600" />
+                  )}
+                  {authorisation.state === 'soon' && (
+                    <AlertTriangle className="h-4 w-4 text-orange-600" />
+                  )}
+                  {authorisation.state === 'expired' && (
+                    <XCircle className="h-4 w-4 text-red-600" />
+                  )}
+                </span>
               </div>
-
-              <Separator />
-
-              <div className="text-center">
-                <div className="text-2xl font-bold text-green-600">100%</div>
-                <div className="text-sm text-muted-foreground">Compliance Score</div>
+              <div className="flex items-center justify-between gap-3">
+                <span>Training</span>
+                <span>
+                  {trainingRecords.length} {trainingRecords.length === 1 ? 'course' : 'courses'}
+                  {expiredTraining > 0 && `, ${expiredTraining} expired`}
+                </span>
               </div>
             </CardContent>
           </Card>
@@ -319,10 +372,6 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
                   <div className="text-2xl font-bold text-green-600">{releasedAnimals.length}</div>
                   <div className="text-sm text-muted-foreground">Released</div>
                 </div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-purple-600">{(profile?.specialties || []).length}</div>
-                <div className="text-sm text-muted-foreground">Specialties</div>
               </div>
             </CardContent>
           </Card>
@@ -344,7 +393,9 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
                 </div>
               )}
               <div>
-                <label className="text-sm font-medium text-muted-foreground">Licence Number</label>
+                <label className="text-sm font-medium text-muted-foreground">
+                  Authorisation number
+                </label>
                 <p className="font-mono text-sm">{profile?.licenseNumber || '—'}</p>
               </div>
               <div>
@@ -366,7 +417,6 @@ export default async function CarerDetailPage({ params }: CarerDetailPageProps) 
               )}
             </CardContent>
           </Card>
-
         </div>
       </div>
     </div>

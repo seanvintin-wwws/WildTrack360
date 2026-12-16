@@ -177,13 +177,13 @@ export default function CarerContactReportClient({ carers }: { carers: ContactRe
             </Select>
           </div>
           <div className="space-y-2">
-            <Label>Licence status</Label>
+            <Label>Authorisation status</Label>
             <Select value={licenceFilter} onValueChange={(value) => setLicenceFilter(value as LicenceFilter)}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All licence statuses</SelectItem>
+                <SelectItem value="all">All statuses</SelectItem>
                 <SelectItem value="valid">Valid</SelectItem>
                 <SelectItem value="expiring-soon">Expiring soon</SelectItem>
                 <SelectItem value="expired">Expired</SelectItem>
@@ -218,7 +218,7 @@ export default function CarerContactReportClient({ carers }: { carers: ContactRe
                     <TableHead>Phone</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Address</TableHead>
-                    <TableHead>Licence</TableHead>
+                    <TableHead>Authorisation</TableHead>
                     <TableHead>Specialties</TableHead>
                     <TableHead>Member since</TableHead>
                   </TableRow>

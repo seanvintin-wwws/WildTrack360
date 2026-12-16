@@ -42,7 +42,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
     // Header
     doc.setFontSize(20);
     doc.setFont('helvetica', 'bold');
-    doc.text('Carer Licence & CPD Tracker Report', pageWidth / 2, yPosition, { align: 'center' });
+    doc.text('Carer Authorisations & Training Report', pageWidth / 2, yPosition, { align: 'center' });
     
     yPosition += 15;
     doc.setFontSize(12);
@@ -64,17 +64,17 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
     const validLicences = carers.filter((c: any) => getExpiryStatus(c.licenseExpiry) === 'valid').length;
     const expiringSoon = carers.filter((c: any) => getExpiryStatus(c.licenseExpiry) === 'expiring-soon').length;
     const expired = carers.filter((c: any) => getExpiryStatus(c.licenseExpiry) === 'expired').length;
-    const noLicense = carers.filter((c: any) => getExpiryStatus(c.licenseExpiry) === 'no-license').length;
+    const noLicense = carers.filter((c: any) => getExpiryStatus(c.licenseExpiry) === 'no-license' && !c.atShelterAddress).length;
     
     doc.text(`Total Active Carers: ${totalCarers}`, margin + 10, yPosition);
     yPosition += 7;
-    doc.text(`Valid Licences: ${validLicences}`, margin + 10, yPosition);
+    doc.text(`Valid Authorisations: ${validLicences}`, margin + 10, yPosition);
     yPosition += 7;
     doc.text(`Expiring Soon (within 30 days): ${expiringSoon}`, margin + 10, yPosition);
     yPosition += 7;
-    doc.text(`Expired Licences: ${expired}`, margin + 10, yPosition);
+    doc.text(`Expired Authorisations: ${expired}`, margin + 10, yPosition);
     yPosition += 7;
-    doc.text(`No License Recorded: ${noLicense}`, margin + 10, yPosition);
+    doc.text(`No Authorisation Recorded: ${noLicense}`, margin + 10, yPosition);
     
     yPosition += 15;
     
@@ -82,7 +82,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
     if (expiringSoon > 0) {
       doc.setFontSize(14);
       doc.setFont('helvetica', 'bold');
-      doc.text('Licences Expiring Soon', margin, yPosition);
+      doc.text('Authorisations Expiring Soon', margin, yPosition);
       
       yPosition += 10;
       doc.setFontSize(9);
@@ -97,7 +97,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
           }
           
           const daysRemaining = getDaysUntilExpiry(carer.licenseExpiry);
-          doc.text(`• ${carer.name || carer.fullName} - Licence #${carer.licenseNumber || 'N/A'} - ${daysRemaining} days remaining`, margin + 10, yPosition);
+          doc.text(`• ${carer.name || carer.fullName} - Authorisation #${carer.licenseNumber || 'N/A'} - ${daysRemaining} days remaining`, margin + 10, yPosition);
           yPosition += 6;
         });
       
@@ -108,7 +108,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
     if (expired > 0) {
       doc.setFontSize(14);
       doc.setFont('helvetica', 'bold');
-      doc.text('Expired Licences (Immediate Action Required)', margin, yPosition);
+      doc.text('Expired Authorisations (Immediate Action Required)', margin, yPosition);
       
       yPosition += 10;
       doc.setFontSize(9);
@@ -123,7 +123,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
           }
           
           const daysOverdue = Math.abs(getDaysUntilExpiry(carer.licenseExpiry) || 0);
-          doc.text(`• ${carer.name || carer.fullName} - Licence #${carer.licenseNumber || 'N/A'} - ${daysOverdue} days overdue`, margin + 10, yPosition);
+          doc.text(`• ${carer.name || carer.fullName} - Authorisation #${carer.licenseNumber || 'N/A'} - ${daysOverdue} days overdue`, margin + 10, yPosition);
           yPosition += 6;
         });
       
@@ -142,7 +142,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
     doc.setFontSize(8);
     
     // Table headers
-    const headers = ['Name', 'Licence #', 'Expiry', 'Status', 'Specialties'];
+    const headers = ['Name', 'Authorisation #', 'Expiry', 'Status', 'Specialties'];
     const colWidths = [40, 30, 25, 25, 50];
     let xPos = margin;
     
@@ -185,7 +185,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
         status === 'valid' ? 'Valid' :
         status === 'expiring-soon' ? 'Expiring' :
         status === 'expired' ? 'Expired' :
-        'No License',
+        carer.atShelterAddress ? 'At shelter' : 'Not recorded',
         xPos, yPosition
       );
       xPos += colWidths[3];
@@ -209,16 +209,16 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
     doc.text('Compliance Requirements:', margin, yPosition);
     yPosition += 7;
     doc.setFont('helvetica', 'normal');
-    doc.text('• All carers must maintain valid wildlife carer licences', margin, yPosition);
+    doc.text('• All carers must hold a current DEECA authorisation', margin, yPosition);
     yPosition += 5;
-    doc.text('• Licences must be renewed before expiry date', margin, yPosition);
+    doc.text('• Authorisations must be renewed before expiry date', margin, yPosition);
     yPosition += 5;
-    doc.text('• Carers with expired licences must not handle wildlife', margin, yPosition);
+    doc.text('• Carers with expired authorisations must not handle wildlife', margin, yPosition);
     yPosition += 5;
     doc.text('• Species-specific training is required for specialisations', margin, yPosition);
     
     // Save the PDF
-    doc.save(`carer-licences-${new Date().toISOString().split('T')[0]}.pdf`);
+    doc.save(`carer-authorisations-${new Date().toISOString().split('T')[0]}.pdf`);
   };
 
   return (
@@ -236,9 +236,9 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
             </Button>
           </Link>
           <div className="min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-bold">Carer Licence & CPD Tracker</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold">Carer Authorisations & Training</h1>
             <p className="text-sm sm:text-base text-muted-foreground">
-              Manage licences and continuing professional development
+              Authorisations and training records for each carer
             </p>
           </div>
         </div>
@@ -284,7 +284,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
             <div className="text-2xl font-bold text-green-600">
               {carers.filter((c: any) => getExpiryStatus(c.licenseExpiry) === 'valid').length}
             </div>
-            <div className="text-sm text-muted-foreground">Valid Licences</div>
+            <div className="text-sm text-muted-foreground">Valid Authorisations</div>
           </CardContent>
         </Card>
         <Card>
@@ -310,7 +310,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
         <CardHeader>
           <CardTitle>Carer Management</CardTitle>
           <CardDescription>
-            Complete record of all licensed carers and their training history
+            Authorisation and training history for each carer
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -318,10 +318,10 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>Licence Number</TableHead>
-                <TableHead>Licence Expiry</TableHead>
+                <TableHead>Authorisation Number</TableHead>
+                <TableHead>Authorisation Expiry</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Authorised Species</TableHead>
+                <TableHead>Specialties</TableHead>
                 <TableHead>Training Courses</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
@@ -345,9 +345,9 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
                     <TableCell>
                       <div>
                         <div>{(() => {
-                          if (!carer.licenseExpiry) return 'No license recorded';
+                          if (!carer.licenseExpiry) return carer.atShelterAddress ? '—' : 'None recorded';
                           const d = new Date(carer.licenseExpiry);
-                          if (isNaN(d.getTime())) return 'No license recorded';
+                          if (isNaN(d.getTime())) return 'None recorded';
                           return new Intl.DateTimeFormat(undefined, { timeZone: 'Australia/Melbourne', year: 'numeric', month: 'short', day: 'numeric' }).format(d);
                         })()}</div>
                         {expiryStatus !== 'valid' && expiryStatus !== 'no-license' && daysUntil !== null && (
@@ -363,7 +363,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
                     <TableCell>
                       {expiryStatus === 'no-license' ? (
                         <Badge variant="outline" className="text-xs">
-                          No License
+                          {carer.atShelterAddress ? 'Lives at shelter address' : 'Not recorded'}
                         </Badge>
                       ) : expiryStatus === 'valid' ? (
                         <Badge variant="secondary" className="text-xs">
@@ -434,13 +434,13 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
         </CardContent>
       </Card>
 
-      {/* Alerts for Expiring Licences */}
+      {/* Alerts for Expiring Authorisations */}
       {carers.filter((c: any) => getExpiryStatus(c.licenseExpiry) === 'expiring-soon').length > 0 && (
         <Card className="border-orange-200 bg-orange-50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-orange-800">
               <AlertTriangle className="h-5 w-5" />
-              Licences Expiring Soon
+              Authorisations Expiring Soon
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -477,25 +477,24 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Calendar className="h-5 w-5" />
-              Licence Management
+              Authorisation
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <h4 className="font-semibold mb-2">Licence Requirements</h4>
+              <h4 className="font-semibold mb-2">Authorisation Requirements</h4>
               <ul className="text-sm text-muted-foreground space-y-1">
                 <li>• Valid shelter or foster carer authorisation issued by DEECA under s28A of the Wildlife Act 1975</li>
-                <li>• Licence must be renewed before expiry</li>
-                <li>• Record of all licence renewals</li>
+                <li>• Renew before it expires</li>
+                <li>• Keep a record of renewals</li>
               </ul>
             </div>
             <div>
-              <h4 className="font-semibold mb-2">Authorised Species</h4>
+              <h4 className="font-semibold mb-2">Species not covered (Condition 1)</h4>
               <div className="text-sm text-muted-foreground">
-                <p>Carers are only authorised to care for species listed on their licence.</p>
-                <p className="mt-2">
-                  <strong>Note:</strong> Caring for unauthorised species requires 
-                  immediate notification to authorities.
+                <p>
+                  Whales, dolphins, seals, marine turtles, platypus, fish, deer, non-indigenous
+                  quail, pheasants and partridges.
                 </p>
               </div>
             </div>

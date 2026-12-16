@@ -108,10 +108,10 @@ export function OrganisationSettings() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Building2 className="h-5 w-5" />
-            Organisation Contact & Licence
+            Organisation Contact & Authorisation
           </CardTitle>
           <CardDescription>
-            Contact details and licence number used for compliance reports and
+            Contact details and authorisation number used for compliance reports and
             the readiness checklist on your home page.
           </CardDescription>
         </CardHeader>
@@ -145,7 +145,7 @@ export function OrganisationSettings() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="licenseNumber">Licence number</Label>
+            <Label htmlFor="licenseNumber">Authorisation number</Label>
             <Input
               id="licenseNumber"
               value={licenseNumber}
@@ -154,7 +154,7 @@ export function OrganisationSettings() {
               maxLength={50}
             />
             <p className="text-xs text-muted-foreground">
-              Rehabilitation licence / authority number issued by your state
+              Shelter authorisation number issued by your state
               regulator. Required for NSW DCCEEW and other compliance reports.
             </p>
           </div>

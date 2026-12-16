@@ -826,8 +826,8 @@ export function PeopleManagement() {
                 <Input id="edit-phone" placeholder="Phone (optional)" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-license">License Number</Label>
-                <Input id="edit-license" placeholder="License Number (optional)" value={editLicenseNumber} onChange={(e) => setEditLicenseNumber(e.target.value)} />
+                <Label htmlFor="edit-license">Authorisation number</Label>
+                <Input id="edit-license" placeholder="Authorisation number (optional)" value={editLicenseNumber} onChange={(e) => setEditLicenseNumber(e.target.value)} />
               </div>
             </div>
 
@@ -878,7 +878,7 @@ export function PeopleManagement() {
 
             <div className="space-y-2">
               <Label htmlFor="edit-specialties">Specialties (comma-separated)</Label>
-              <Textarea id="edit-specialties" placeholder="e.g. Raptors, Marsupials" value={editSpecialtiesText} onChange={(e) => setEditSpecialtiesText(e.target.value)} />
+              <Textarea id="edit-specialties" placeholder="e.g. Flying-foxes, Marsupials" value={editSpecialtiesText} onChange={(e) => setEditSpecialtiesText(e.target.value)} />
             </div>
 
             <div className="space-y-2">

@@ -48,6 +48,7 @@ export default function EditCarerPage({ params }: EditCarerPageProps) {
   const [specialties, setSpecialties] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
   const [active, setActive] = useState(true);
+  const [atShelterAddress, setAtShelterAddress] = useState(false);
   const [newSpecialty, setNewSpecialty] = useState("");
   const [memberId, setMemberId] = useState("");
 
@@ -87,6 +88,7 @@ export default function EditCarerPage({ params }: EditCarerPageProps) {
         setSpecialties(data.specialties || []);
         setNotes(data.notes || "");
         setActive(data.active !== false);
+        setAtShelterAddress(!!data.atShelterAddress);
         setMemberId(data.memberId || "");
 
         // Address fields
@@ -163,6 +165,7 @@ export default function EditCarerPage({ params }: EditCarerPageProps) {
           specialties,
           notes: notes || null,
           active,
+          atShelterAddress,
           streetAddress: streetAddress || null,
           suburb: suburb || null,
           state: state || null,
@@ -280,24 +283,24 @@ export default function EditCarerPage({ params }: EditCarerPageProps) {
         {/* Licence Information */}
         <Card>
           <CardHeader>
-            <CardTitle>Licence Information</CardTitle>
+            <CardTitle>Authorisation details</CardTitle>
             <CardDescription>
-              Update licence details and expiry information
+              DEECA shelter or foster carer authorisation
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
-                <Label htmlFor="licenseNumber">Licence Number</Label>
+                <Label htmlFor="licenseNumber">Authorisation number</Label>
                 <Input
                   id="licenseNumber"
                   value={licenseNumber}
                   onChange={(e) => setLicenseNumber(e.target.value)}
-                  placeholder="Enter licence number"
+                  placeholder="Enter authorisation number"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="licenseExpiry">Licence Expiry</Label>
+                <Label htmlFor="licenseExpiry">Authorisation expiry</Label>
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button
@@ -321,6 +324,21 @@ export default function EditCarerPage({ params }: EditCarerPageProps) {
                   </PopoverContent>
                 </Popover>
               </div>
+              <label className="flex items-start gap-3 md:col-span-2">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-5 w-5 shrink-0"
+                  checked={atShelterAddress}
+                  onChange={(e) => setAtShelterAddress(e.target.checked)}
+                />
+                <span>
+                  <span className="block text-sm font-medium">Lives at the shelter address</span>
+                  <span className="block text-xs text-muted-foreground">
+                    DEECA authorisations are tied to an address, so someone living at the shelter
+                    can&apos;t hold their own.
+                  </span>
+                </span>
+              </label>
               <div className="md:col-span-2 pt-2">
                 <p className="text-sm font-medium">ABLV / rabies protection</p>
                 <p className="text-xs text-muted-foreground">
@@ -443,14 +461,14 @@ export default function EditCarerPage({ params }: EditCarerPageProps) {
           <CardHeader>
             <CardTitle>Specialties</CardTitle>
             <CardDescription>
-              Manage carer specialties (e.g., Koala, Kangaroo, Birds)
+              What this carer is experienced with. Pick one, then press +.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-4">
               <div className="flex items-center gap-2">
                 <Select value={newSpecialty} onValueChange={setNewSpecialty}>
-                  <SelectTrigger className="w-[200px]">
+                  <SelectTrigger className="w-[280px]">
                     <SelectValue placeholder="Add specialty" />
                   </SelectTrigger>
                   <SelectContent>
@@ -462,7 +480,7 @@ export default function EditCarerPage({ params }: EditCarerPageProps) {
                     <SelectItem value="Birds">Birds</SelectItem>
                     <SelectItem value="Raptors">Raptors</SelectItem>
                     <SelectItem value="Reptiles">Reptiles</SelectItem>
-                    <SelectItem value="Bats">Bats</SelectItem>
+                    <SelectItem value="Grey-headed flying-fox (GHFF)">Grey-headed flying-fox (GHFF)</SelectItem>
                     <SelectItem value="Marsupials">Marsupials</SelectItem>
                   </SelectContent>
                 </Select>

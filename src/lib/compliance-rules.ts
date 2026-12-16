@@ -991,11 +991,11 @@ export const JURISDICTION_COMPLIANCE_CONFIGS: { [key: string]: JurisdictionCompl
       carerRecords: 3
     },
     // Condition 23 makes the wildlife-register mandatory; release-checklist supports
-    // Condition 21/22 fitness-for-release criteria; hygiene-log supports Conditions
-    // 4-6, 15-18 (quarantine and enclosure hygiene); incident-report captures the
-    // 24/48-hour notifications required by Conditions 7, 13, and 25.
-    mandatoryForms: ['wildlife-register', 'release-checklist', 'hygiene-log', 'incident-report'],
-    optionalForms: ['carer-licence'],
+    // Condition 21/22 fitness-for-release criteria. hygiene-log and incident-report
+    // are optional: Condition 18 requires clean, disinfected enclosures but not a
+    // log, and notifications (e.g. Condition 13) go to DEECA directly.
+    mandatoryForms: ['wildlife-register', 'release-checklist'],
+    optionalForms: ['carer-licence', 'hygiene-log', 'incident-report'],
     distanceRequirements: {
       // No fixed km limit under DEECA - release must be at the found location if
       // suitable, or the closest suitable site within the animal's home range

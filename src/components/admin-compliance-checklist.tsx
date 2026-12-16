@@ -102,7 +102,8 @@ export function AdminComplianceChecklist({
       (c) => c.hasProfile && !c.phone
     );
     const carersWithoutLicense = allCarers.filter(
-      (c) => c.hasProfile && !c.licenseNumber
+      // People living at the shelter can't hold their own authorisation.
+      (c) => c.hasProfile && !c.licenseNumber && !c.atShelterAddress
     );
     const carersWithoutEmail = allCarers.filter((c) => !c.email);
 
@@ -152,16 +153,16 @@ export function AdminComplianceChecklist({
       },
       {
         id: "profiles-license",
-        label: "All carers have licence numbers",
+        label: "All carers have authorisation numbers",
         passed: carersWithoutLicense.length === 0 && allCarers.length > 0,
         detail:
           carersWithoutLicense.length === 0
-            ? "All carer profiles have licence numbers recorded"
-            : `${carersWithoutLicense.length} carer${carersWithoutLicense.length !== 1 ? "s" : ""} missing licence: ${carersWithoutLicense
+            ? "All carer profiles have authorisation numbers recorded"
+            : `${carersWithoutLicense.length} carer${carersWithoutLicense.length !== 1 ? "s" : ""} missing an authorisation number: ${carersWithoutLicense
                 .slice(0, 3)
                 .map((c: any) => c.name)
                 .join(", ")}${carersWithoutLicense.length > 3 ? ` and ${carersWithoutLicense.length - 3} more` : ""}`,
-        actionLabel: "Update Licences",
+        actionLabel: "Update Authorisations",
         actionHref: "/admin",
       },
       {
@@ -233,18 +234,18 @@ export function AdminComplianceChecklist({
       },
       {
         id: "license-not-expired",
-        label: "No expired carer licences",
+        label: "No expired carer authorisations",
         passed: carersWithExpiredLicense.length === 0,
         detail:
           carersWithExpiredLicense.length === 0
             ? carersWithExpiringLicense.length > 0
-              ? `No expired licences, but ${carersWithExpiringLicense.length} expiring within 30 days`
-              : "All carer licences are current"
-            : `${carersWithExpiredLicense.length} carer${carersWithExpiredLicense.length !== 1 ? "s" : ""} have expired licences: ${carersWithExpiredLicense
+              ? `No expired authorisations, but ${carersWithExpiringLicense.length} expiring within 30 days`
+              : "All carer authorisations are current"
+            : `${carersWithExpiredLicense.length} carer${carersWithExpiredLicense.length !== 1 ? "s" : ""} have expired authorisations: ${carersWithExpiredLicense
                 .slice(0, 3)
                 .map((c: any) => c.name)
                 .join(", ")}${carersWithExpiredLicense.length > 3 ? ` and ${carersWithExpiredLicense.length - 3} more` : ""}`,
-        actionLabel: "Review Licences",
+        actionLabel: "Review Authorisations",
         actionHref: "/compliance/carers",
       },
     ];
@@ -299,11 +300,11 @@ export function AdminComplianceChecklist({
       },
       {
         id: "org-license",
-        label: "Organisation licence number is set",
+        label: "Organisation authorisation number is set",
         passed: hasOrgLicense,
         detail: hasOrgLicense
-          ? "Organisation licence number is on file"
-          : "No licence number configured. This is required for compliance reports.",
+          ? "Organisation authorisation number is on file"
+          : "No authorisation number configured. This is required for compliance reports.",
         actionLabel: "Organisation Settings",
         actionHref: "/admin?tab=org-settings",
       },
@@ -333,9 +334,9 @@ export function AdminComplianceChecklist({
       },
       {
         id: "training",
-        title: "Training & Licence Records",
+        title: "Training & Authorisation Records",
         icon: <GraduationCap className="h-5 w-5" />,
-        description: "Verify training records are current and licences are up to date",
+        description: "Verify training records are current and authorisations are up to date",
         items: trainingItems,
       },
       {

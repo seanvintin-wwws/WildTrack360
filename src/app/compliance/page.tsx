@@ -1,7 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, FileText, Shield, Users, AlertTriangle, CheckCircle, Home, FileSpreadsheet, FlaskConical } from "lucide-react";
+import { FileText, Shield, Users, CheckCircle, Home, FileSpreadsheet, FlaskConical } from "lucide-react";
 import Link from "next/link";
 import { auth } from "@/lib/clerk-server";
 import { prisma } from '@/lib/prisma';
@@ -18,17 +18,14 @@ export default async function CompliancePage() {
   const config = await getServerJurisdictionConfig(orgId);
 
   // Fetch all data server-side
-  let animals, carers, releaseChecklists, incidents;
+  let animals, carers, releaseChecklists;
   try {
-    [animals, carers, releaseChecklists, incidents] = await Promise.all([
+    [animals, carers, releaseChecklists] = await Promise.all([
       prisma.animal.findMany({
         where: { clerkOrganizationId: orgId },
       }),
       getEnrichedCarers(orgId),
       prisma.releaseChecklist.findMany({
-        where: { clerkOrganizationId: orgId },
-      }),
-      prisma.incidentReport.findMany({
         where: { clerkOrganizationId: orgId },
       }),
     ]);
@@ -43,8 +40,9 @@ export default async function CompliancePage() {
   const readyForRelease = animals.filter((a: any) => a.status === 'READY_FOR_RELEASE').length;
   const released = animals.filter((a: any) => a.status === 'RELEASED').length;
   const completedChecklists = releaseChecklists.filter((c: any) => c.completed).length;
-  const totalIncidents = incidents.length;
-  const criticalIncidents = incidents.filter((i: any) => i.severity === 'CRITICAL').length;
+  // Incident Report Log and Hygiene Records were hidden at the shelter's request
+  // (Dec 2026): neither log is asked for by its DEECA authorisation. The pages
+  // /compliance/incidents and /compliance/hygiene still work by direct link.
   const complianceModules = [
     {
       title: "Compliance Register",
@@ -56,8 +54,8 @@ export default async function CompliancePage() {
       color: "text-blue-600"
     },
     {
-      title: "Carer Licence & CPD Tracker",
-      description: "Manage licences and training records",
+      title: "Carer Authorisations & Training",
+      description: "Authorisations and training records for each carer",
       icon: Shield,
       href: "/compliance/carers",
       status: "action-required",
@@ -86,25 +84,6 @@ export default async function CompliancePage() {
       status: "compliant",
       count: completedChecklists,
       color: "text-green-600"
-    },
-    {
-      title: "Incident Report Log",
-      description: "Track and document all incidents",
-      icon: AlertTriangle,
-      href: "/compliance/incidents",
-      status: criticalIncidents > 0 ? "critical" : "updated",
-      count: totalIncidents,
-      color: "text-red-600",
-      alert: criticalIncidents > 0
-    },
-    {
-      title: "Hygiene Records",
-      description: "Daily cleaning and disinfection logs",
-      icon: Calendar,
-      href: "/compliance/hygiene",
-      status: "compliant",
-      count: 0,
-      color: "text-teal-600"
     },
     {
       title: "Compliance Overview",
@@ -236,7 +215,7 @@ export default async function CompliancePage() {
               <ul className="text-sm text-muted-foreground space-y-1">
                 <li>• Record all animal admissions</li>
                 <li>• Update treatment records</li>
-                <li>• Complete hygiene logs</li>
+                <li>• Keep enclosures and equipment clean and disinfected</li>
                 <li>• Document feeding schedules</li>
                 <li>• Monitor animal conditions</li>
               </ul>
@@ -244,10 +223,9 @@ export default async function CompliancePage() {
             <div>
               <h4 className="font-semibold mb-2">Periodic Requirements</h4>
               <ul className="text-sm text-muted-foreground space-y-1">
-                <li>• Maintain carer licence validity</li>
+                <li>• Keep carer authorisations current</li>
                 <li>• Complete pre-release assessments</li>
-                <li>• Submit incident reports within 24 hours</li>
-                <li>• Update CPD training records</li>
+                <li>• Update training records</li>
                 <li>• Review compliance status monthly</li>
               </ul>
             </div>

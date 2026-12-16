@@ -60,7 +60,7 @@ export const GET = route(carerContactsReportContract, async ({ query }) => {
   const filenameDate = new Date().toISOString().slice(0, 10);
 
   if (format === "csv") {
-    const headers = ["Name", "Phone", "Email", "Address", "Licence Number", "Licence Expiry", "Licence Status", "Specialties", "Member Since", "Status"];
+    const headers = ["Name", "Phone", "Email", "Address", "Authorisation Number", "Authorisation Expiry", "Authorisation Status", "Specialties", "Member Since", "Status"];
     const csv = [
       headers.map(csvEscape).join(","),
       ...rows.map((row) => [row.name, row.phone, row.email, row.address, row.licenseNumber, row.licenseExpiry, row.licenceStatus, row.specialties, row.memberSince, row.active].map(csvEscape).join(",")),
@@ -77,8 +77,8 @@ export const GET = route(carerContactsReportContract, async ({ query }) => {
   sheet.columns = [
     { header: "Name", key: "name", width: 24 }, { header: "Phone", key: "phone", width: 18 },
     { header: "Email", key: "email", width: 32 }, { header: "Address", key: "address", width: 44 },
-    { header: "Licence Number", key: "licenseNumber", width: 20 }, { header: "Licence Expiry", key: "licenseExpiry", width: 16 },
-    { header: "Licence Status", key: "licenceStatus", width: 16 }, { header: "Specialties", key: "specialties", width: 36 },
+    { header: "Authorisation Number", key: "licenseNumber", width: 20 }, { header: "Authorisation Expiry", key: "licenseExpiry", width: 16 },
+    { header: "Authorisation Status", key: "licenceStatus", width: 16 }, { header: "Specialties", key: "specialties", width: 36 },
     { header: "Member Since", key: "memberSince", width: 16 }, { header: "Status", key: "active", width: 12 },
   ];
   rows.forEach((row) => sheet.addRow(row));
