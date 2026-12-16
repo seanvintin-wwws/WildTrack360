@@ -57,7 +57,7 @@ export default async function MyAnimalsPage() {
   });
 
   return (
-    <div className="container mx-auto max-w-2xl p-4 sm:p-6">
+    <div className="container mx-auto max-w-2xl p-4 sm:p-6 lg:max-w-7xl min-[1700px]:max-w-[1700px]">
       <h1 className="text-3xl font-bold">My animals</h1>
       <MyAnimalsClient
         animals={list}
