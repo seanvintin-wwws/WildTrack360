@@ -379,7 +379,7 @@ function AdminCoordinatorView({
       // task.
       //
       // The Call Log widget was removed from this dashboard. The feature is
-      // untouched: /compliance/call-logs and its nav item still work, and no
+      // untouched: /compliance/call-logs still works by direct link, and no
       // call data is affected. To bring the widget back, restore the
       // CallLogDashboard import and add
       //   { id: 'call-log', title: 'Call Log', node: <CallLogDashboard /> }

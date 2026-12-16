@@ -80,15 +80,6 @@ const staticNavigationItems: CommandItem[] = [
     keywords: ['carers', 'licence', 'training', 'cpd'],
   },
   {
-    id: 'call-logs',
-    title: 'Call Logs',
-    subtitle: 'Rescue and advice call records',
-    href: '/compliance/call-logs',
-    group: 'Compliance',
-    icon: 'docs',
-    keywords: ['calls', 'rescue', 'phone'],
-  },
-  {
     id: 'release-checklist',
     title: 'Release Checklist',
     subtitle: 'Pre-release assessment records',
@@ -199,15 +190,6 @@ const staticNavigationItems: CommandItem[] = [
 ];
 
 const staticActionItems: CommandItem[] = [
-  {
-    id: 'new-call-log',
-    title: 'New Call Log',
-    subtitle: 'Create a rescue or advice call record',
-    href: '/compliance/call-logs/new',
-    group: 'Actions',
-    icon: 'docs',
-    keywords: ['create call', 'rescue call'],
-  },
   {
     id: 'new-release-checklist',
     title: 'New Release Checklist',

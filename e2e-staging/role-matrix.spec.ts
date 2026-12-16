@@ -92,7 +92,7 @@ test('mobile navigation matches the role family', async ({ page }, testInfo) => 
   await refreshAuthenticatedPage(page);
   const navigation = page.getByRole('navigation', { name: 'Primary workspace' });
   await expect(navigation).toBeVisible();
-  await expect(navigation.getByRole('link', { name: coordinator ? 'Calls' : 'Feed' })).toBeVisible();
+  await expect(navigation.getByRole('link', { name: 'Feed' })).toHaveCount(coordinator ? 0 : 1);
   await expect(navigation.getByRole('link', { name: coordinator ? 'Compliance' : 'Tools' })).toBeVisible();
 });
 

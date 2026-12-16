@@ -84,7 +84,7 @@ test('admin workspace navigation is visible and responsive', async ({ page }) =>
     'aria-current',
     'page'
   );
-  await expect(desktopNavigation.getByRole('link', { name: 'Call Logs' })).toBeVisible();
+  await expect(desktopNavigation.getByRole('link', { name: 'Call Logs' })).toHaveCount(0);
   await expect(desktopNavigation.getByRole('link', { name: 'Compliance' })).toBeVisible();
   await expect(desktopNavigation.getByRole('link', { name: 'Organisation' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Search and navigate' })).toBeVisible();
@@ -94,7 +94,7 @@ test('admin workspace navigation is visible and responsive', async ({ page }) =>
   await expect(mobileNavigation).toBeVisible();
   await expect(mobileNavigation.getByRole('link', { name: 'Home' })).toBeVisible();
   await expect(mobileNavigation.getByRole('link', { name: 'Animals' })).toBeVisible();
-  await expect(mobileNavigation.getByRole('link', { name: 'Calls' })).toBeVisible();
+  await expect(mobileNavigation.getByRole('link', { name: 'Calls' })).toHaveCount(0);
   await expect(mobileNavigation.getByRole('link', { name: 'Compliance' })).toBeVisible();
   await expect(
     mobileNavigation.getByRole('button', { name: 'More navigation and account options' })

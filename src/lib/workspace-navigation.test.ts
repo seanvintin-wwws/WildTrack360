@@ -24,7 +24,6 @@ describe('workspace navigation', () => {
     expect(getWorkspaceNavigation('COORDINATOR').map((item) => item.id)).toEqual([
       'dashboard',
       'animals',
-      'calls',
       'compliance',
       'tools',
       'organisation',
@@ -38,7 +37,7 @@ describe('workspace navigation', () => {
     ).toEqual(['dashboard', 'animals', 'feed', 'forms', 'tools']);
     expect(
       getWorkspaceNavigation('COORDINATOR', { customFormsEnabled: true }).map((item) => item.id)
-    ).toEqual(['dashboard', 'animals', 'calls', 'compliance', 'forms', 'tools', 'organisation']);
+    ).toEqual(['dashboard', 'animals', 'compliance', 'forms', 'tools', 'organisation']);
     expect(getWorkspaceNavigation('CARER').some((item) => item.id === 'forms')).toBe(false);
   });
 
@@ -46,18 +45,24 @@ describe('workspace navigation', () => {
     expect(getMobilePrimaryNavigation('ADMIN').map((item) => item.id)).toEqual([
       'dashboard',
       'animals',
-      'calls',
       'compliance',
-    ]);
-    expect(getMobileMoreNavigation('ADMIN').map((item) => item.id)).toEqual([
       'tools',
-      'organisation',
     ]);
+    expect(getMobileMoreNavigation('ADMIN').map((item) => item.id)).toEqual(['organisation']);
+  });
+
+  it('leaves Call Logs out of every menu', () => {
+    for (const role of ['ADMIN', 'COORDINATOR', 'COORDINATOR_ALL', 'CARER', 'CARER_ALL'] as const) {
+      const items = getWorkspaceNavigation(role, {
+        customFormsEnabled: true,
+        communityEnabled: true,
+      });
+      expect(items.some((item) => item.href.includes('call-logs'))).toBe(false);
+    }
   });
 
   it('selects the most specific active destination', () => {
     const items = getWorkspaceNavigation('ADMIN');
-    expect(getActiveWorkspaceNavigationId('/compliance/call-logs/new', items)).toBe('calls');
     expect(getActiveWorkspaceNavigationId('/compliance/hygiene', items)).toBe('compliance');
     expect(getActiveWorkspaceNavigationId('/tools/feed-roster', items)).toBe('tools');
     expect(getActiveWorkspaceNavigationId('/portal', items)).toBeNull();

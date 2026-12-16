@@ -67,11 +67,6 @@ const starterPrompts = [
     prompt: 'What reminders are due soon?',
   },
   {
-    category: 'My workspace',
-    label: 'Which open call logs need follow-up?',
-    prompt: 'Which open call logs need follow-up?',
-  },
-  {
     category: 'Reports',
     label: 'Run a report for me',
     prompt: 'Run a report showing animals currently in care, grouped by species.',

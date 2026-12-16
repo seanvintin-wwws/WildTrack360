@@ -43,13 +43,11 @@ const CARER_NAVIGATION: WorkspaceNavigationItem[] = [
 const COORDINATOR_NAVIGATION: WorkspaceNavigationItem[] = [
   { id: 'dashboard', label: 'Dashboard', mobileLabel: 'Home', href: '/', icon: 'dashboard' },
   { id: 'animals', label: 'Animals', mobileLabel: 'Animals', href: '/animals', icon: 'animals' },
-  {
-    id: 'calls',
-    label: 'Call Logs',
-    mobileLabel: 'Calls',
-    href: '/compliance/call-logs',
-    icon: 'calls',
-  },
+  // Call Logs was removed from the menu, search and Wally's suggestions at the
+  // shelter's request (Dec 2026, never used). The pages, API and tables are
+  // untouched, so restoring this entry brings the feature back:
+  //   { id: 'calls', label: 'Call Logs', mobileLabel: 'Calls',
+  //     href: '/compliance/call-logs', icon: 'calls' },
   {
     id: 'compliance',
     label: 'Compliance',
