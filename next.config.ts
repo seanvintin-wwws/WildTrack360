@@ -2,6 +2,10 @@ import { withSentryConfig } from '@sentry/nextjs';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Read from disk at run time, so it has to be shipped with the function.
+  outputFileTracingIncludes: {
+    '/api/compliance/vic-record-sheet': ['./src/lib/templates/deeca-record-sheet-template.xlsx'],
+  },
   images: {
     remotePatterns: [
       {

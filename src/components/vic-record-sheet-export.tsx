@@ -81,10 +81,8 @@ export function VicRecordSheetExport({ variant = 'card' }: VicRecordSheetExportP
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
           Produces the record DEECA asks for under Condition 23, covering the
-          last three years. Contains only the twelve columns on the
-          Conservation Regulator&rsquo;s record sheet — case number, species and
-          code, dates in and out, sex, age, injury, cause, where found, status
-          and notes.
+          last three years. It fills in DEECA&rsquo;s own electronic record
+          sheet, with the same columns, colours and drop-down lists.
         </p>
 
         <p className="text-sm text-muted-foreground">

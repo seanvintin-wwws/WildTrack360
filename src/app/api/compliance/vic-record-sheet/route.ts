@@ -6,14 +6,15 @@ import { logAudit } from '@/lib/audit'
 import { VicReportGenerator } from '@/lib/vic-report-generator'
 
 /**
- * One-button DEECA Wildlife Shelter Record Sheet export.
+ * One-button DEECA Wildlife Shelter Record Sheet export, filled into DEECA's own
+ * electronic template (see vic-report-generator.ts).
  *
  * WHAT THIS DELIBERATELY LEAVES OUT
  * An Authorised Officer inspecting under Condition 23 is entitled to the
  * wildlife record: what came in, what happened to it, where it went. They are
  * not asking for the animal's clinical history, and including it would hand
- * over more than is required while burying the twelve columns they actually
- * want to read.
+ * over more than is required while burying the columns they actually want to
+ * read.
  *
  * So this export is restricted to the columns on DEECA's own record sheet.
  * Medications, treatments, subcutaneous fluids, vet notes, weights, growth
@@ -64,7 +65,6 @@ export const GET = async (request: Request) => {
           { dateAdmitted: { gte: startDate, lte: endDate } },
         ],
       },
-      orderBy: [{ dateAdmitted: 'asc' }, { dateFound: 'asc' }],
     })
 
     const generator = new VicReportGenerator({
@@ -72,19 +72,17 @@ export const GET = async (request: Request) => {
       // These map onto OrganisationSettings as it actually exists. The previous
       // version read `organizationName` and `authorisationNumber`, neither of
       // which are columns on that model, through an `as` cast that suppressed
-      // the type error — so both always resolved to undefined and the cover
-      // sheet went out blank. If you add fields here, check schema.prisma
+      // the type error — so both always resolved to undefined and the heading
+      // went out blank. If you add fields here, check schema.prisma
       // first and do not reintroduce a cast.
       organization: {
         name: organization?.legalName,
         authorisationNumber: organization?.licenseNumber,
-        contactEmail: organization?.contactEmail,
-        contactPhone: organization?.contactPhone,
       },
       records: VicReportGenerator.rowsFromAnimals(animals),
     })
 
-    const workbook = generator.generateReport()
+    const workbook = await generator.generateReport()
     const buffer = await workbook.xlsx.writeBuffer()
 
     const stamp = new Date().toISOString().split('T')[0]
