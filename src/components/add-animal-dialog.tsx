@@ -814,9 +814,12 @@ export function AddAnimalDialog({
 
       // Provide actionable guidance for compliance guardrails
       let description = message
+      let title = isEditMode ? 'Changes not saved' : 'Animal not saved'
       if (message.includes('TRANSFERRED') && message.includes('transfer record')) {
+        title = 'Status change blocked'
         description = 'To mark this animal as transferred, first go to the Transfers tab and record the transfer details.'
       } else if (message.includes('PERMANENT_CARE') && message.includes('permanent care application')) {
+        title = 'Status change blocked'
         description = 'To mark this animal as permanent care, first go to the Permanent Care tab and submit an approved application.'
       }
 
@@ -826,7 +829,7 @@ export function AddAnimalDialog({
 
       toast({
         variant: 'destructive',
-        title: 'Status change blocked',
+        title,
         description,
         duration: 8000,
       })

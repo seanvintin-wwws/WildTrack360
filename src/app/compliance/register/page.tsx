@@ -83,32 +83,33 @@ export default function WildlifeRegisterPage() {
   ];
   
   const handleAddAnimal = async (animalData: any) => {
-    try {
-      const response = await fetch('/api/animals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...animalData,
-          clerkOrganizationId: organization?.id
-        }),
-      });
-      
-      if (response.ok) {
-        // Reload the data to show the new animal
-        const orgId = organization?.id;
-        if (orgId) {
-          const [animals, species, carers] = await Promise.all([
-            fetch(`/api/animals?orgId=${orgId}`).then(r => r.json()),
-            fetch(`/api/species?orgId=${orgId}`).then(r => r.json()),
-            fetch(`/api/carers?orgId=${orgId}`).then(r => r.json()),
-          ]);
-          setData({ animals, species, carers });
-        }
-        setIsAddAnimalOpen(false);
-      }
-    } catch (error) {
-      console.error('Error adding animal:', error);
+    // A failed save is thrown to the dialog, which tells the carer and keeps
+    // what they typed. Swallowing it here made it say "Animal Added".
+    const orgId = organization?.id;
+    if (!orgId) throw new Error('Organization ID is required');
+    const response = await fetch('/api/animals', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...animalData, clerkOrganizationId: orgId }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => null);
+      throw new Error(err?.error || 'Failed to save animal');
     }
+
+    // The animal is saved by now, so a failed refresh must not look like a
+    // failed save: the carer would add it twice.
+    try {
+      const [animals, species, carers] = await Promise.all([
+        fetch(`/api/animals?orgId=${orgId}`).then(r => r.json()),
+        fetch(`/api/species?orgId=${orgId}`).then(r => r.json()),
+        fetch(`/api/carers?orgId=${orgId}`).then(r => r.json()),
+      ]);
+      setData({ animals, species, carers });
+    } catch (error) {
+      console.error('Error refreshing the register after a save:', error);
+    }
+    setIsAddAnimalOpen(false);
   };
 
   return (

@@ -124,7 +124,7 @@ export default function AnimalsClient({ initialAnimals, species, carers }: Anima
 
   // Adapter for AddAnimalDialog create and edit flows.
   const handleAnimalAdd = async (animalData: any) => {
-    if (!user || !organization) return;
+    if (!user || !organization) throw new Error('Organization ID is required');
     const isEditing = !!animalToEdit;
     const res = await fetch(isEditing ? `/api/animals/${animalToEdit.id}` : '/api/animals', {
       method: isEditing ? 'PATCH' : 'POST',

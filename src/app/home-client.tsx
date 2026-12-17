@@ -796,28 +796,21 @@ export default function HomeClient({
   }, []);
 
   const handleAddAnimal = async (animalData: CreateAnimalData) => {
-    if (!user || !organization) return;
+    // Errors are left to reach the dialog, which tells the carer and keeps what
+    // they typed. Swallowing them here made it say "Animal Added".
+    if (!user || !organization) throw new Error('Organization ID is required');
 
-    try {
-      const created = await apiJson<Animal>(`/api/animals`, {
-        method: 'POST',
-        body: JSON.stringify({
-          ...animalData,
-          clerkOrganizationId: organization.id,
-        }),
-      });
-      setAnimals((prev) => [created, ...prev]);
-      setIsAddDialogOpen(false);
-      setDashboardRefreshCycle((cycle) => cycle + 1);
-      refreshRoster();
-    } catch (error) {
-      console.error('Error adding animal:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Failed to add animal',
-        description: error instanceof Error ? error.message : 'Please try again.',
-      });
-    }
+    const created = await apiJson<Animal>(`/api/animals`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ...animalData,
+        clerkOrganizationId: organization.id,
+      }),
+    });
+    setAnimals((prev) => [created, ...prev]);
+    setIsAddDialogOpen(false);
+    setDashboardRefreshCycle((cycle) => cycle + 1);
+    refreshRoster();
   };
 
   const handleEditAnimal = useCallback(
