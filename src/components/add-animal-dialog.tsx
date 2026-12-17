@@ -69,7 +69,8 @@ type CreateAnimalData = {
   outcomeDate: Date | null;
   outcome: string | null;
   photo: string | null;
-  notes: string | null;
+  /** Left out on an edit that doesn't change them, so the saved notes stay. */
+  notes?: string | null;
   rescueLocation: string | null;
   rescueCoordinates: { lat: number; lng: number } | null;
   // Detailed rescue address fields
@@ -120,6 +121,7 @@ import {
 } from '@/lib/nsw-reference-data'
 import { SPECIES_NOT_LISTED, composeNotesForSpecies, isAggregateRiskIntake } from '@/lib/nsw-species'
 import { SpeciesCombobox } from '@/components/species-combobox'
+import { keepUnseenFields } from '@/lib/animal-edit'
 
 // When editing an animal whose stored value is not in the current NSW
 // picklist (e.g. legacy en-dash values), render it as a disabled option so
@@ -834,7 +836,15 @@ export function AddAnimalDialog({
     let createdCount = 0
     try {
       if (totalToCreate === 1) {
-        await onAnimalAdd(payload)
+        await onAnimalAdd(
+          animalToEdit
+            ? keepUnseenFields(
+                { ...payload, notes: payload.notes ?? null },
+                animalToEdit,
+                { carer: data.carer, fullSpeciesName: data.speciesNotListedFullName }
+              )
+            : payload
+        )
         createdCount = 1
       } else {
         for (let i = 0; i < totalToCreate; i++) {
