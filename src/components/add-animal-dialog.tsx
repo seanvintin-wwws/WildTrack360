@@ -48,6 +48,7 @@ import { Animal } from '@prisma/client';
 import { getUserFriendlyErrorMessage } from "@/lib/user-friendly-error"
 import { forearmInUse, isBatSpecies } from "@/lib/forearm"
 import { sydneyDate } from "@/lib/feed-alerts"
+import { threatenedInVictoria } from "@/lib/vic-threatened-species"
 import { MAX_FOREARM_MM, MAX_WEIGHT_GRAMS, parseMeasurement } from "@/lib/weigh-in"
 
 type CreateAnimalData = {
@@ -339,6 +340,45 @@ function IntakeMeasurementFields({
         />
       )}
     </fieldset>
+  )
+}
+
+/** Condition 13 of the DEECA authorisation. A reminder only: it never blocks a save. */
+function ThreatenedSpeciesReminder({
+  control,
+  species,
+}: {
+  control: Control<z.input<typeof addAnimalSchema>, unknown, AddAnimalFormValues>
+  species?: any[]
+}) {
+  const [picked, typed] = useWatch({ control, name: ['species', 'speciesNotListedFullName'] })
+  const entry = species?.find((s: any) => typeof s !== 'string' && (s.value || s.label) === picked)
+  const match =
+    picked === SPECIES_NOT_LISTED
+      ? threatenedInVictoria(typed)
+      : threatenedInVictoria(picked, entry?.scientificName)
+  if (!match) return null
+
+  const listed = match.taxa.map((t) => `${t.name} (${t.status})`).join(', ')
+  return (
+    <Alert role="status" variant="default" className="border-amber-300 bg-amber-50">
+      <AlertTriangle className="h-5 w-5 text-amber-700" />
+      <AlertDescription className="space-y-1 text-base text-amber-900">
+        <p className="font-semibold">
+          {match.certain
+            ? 'Threatened species: tell DEECA within 48 hours'
+            : 'This could be a threatened species'}
+        </p>
+        <p>
+          {match.certain ? 'On' : 'Some are on'} Victoria&apos;s threatened list: {listed}.
+        </p>
+        <p>
+          {match.certain ? 'Contact' : 'If it is one of these, contact'} your local DEECA Authorised
+          Officer as soon as you can, and within 48 hours of the animal arriving (Condition 13).
+          Foster carers: tell your shelter straight away.
+        </p>
+      </AlertDescription>
+    </Alert>
   )
 }
 
@@ -1082,6 +1122,13 @@ export function AddAnimalDialog({
                 </FormItem>
               )}
             />
+
+            {isVIC && !isEditMode && (
+              <ThreatenedSpeciesReminder
+                control={form.control}
+                species={species}
+              />
+            )}
 
             {isVIC && (
               <VicCaseSheetFields
