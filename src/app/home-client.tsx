@@ -37,7 +37,7 @@ type CreateAnimalData = {
   outcomeDate: Date | null;
   outcome: string | null;
   photo: string | null;
-  notes: string | null;
+  notes?: string | null;
   rescueLocation: string | null;
   rescueCoordinates: { lat: number; lng: number } | null;
   carerId: string | null;
