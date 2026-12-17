@@ -72,8 +72,9 @@ describe('resolveBirthDate', () => {
       { ...pip, measurements: [{ date: '2026-11-08T13:00:00.000Z', weightGrams: 87, armLengthMm: null }] },
       ghff
     )!;
-    expect(r.basis).toContain('weight 85 g');
-    expect(r.date.toISOString()).toBe('2026-10-12T13:00:00.000Z');
+    // 87 g is 2/14 of the way from DEECA's 85 g (day 0) to 99 g (day 7): day 1.
+    expect(r.basis).toContain('weight 87 g');
+    expect(r.date.toISOString()).toBe('2026-11-07T13:00:00.000Z');
   });
 
   it('returns null when there is nothing to age from', () => {

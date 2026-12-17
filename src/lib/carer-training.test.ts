@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { latestTraining, sortTrainingsNewestFirst } from './carer-training';
 
-// Made-up courses, entered oldest
-// first, where the carer list showed the August 2021 course as "Latest"
-// because it happened to be row zero.
+// Made-up courses, entered oldest first. The carer list once showed the oldest
+// as "Latest" because it happened to be row zero.
 const TRAININGS = [
   { courseName: 'Course A', date: '2019-02-01' },
   { courseName: 'Course B', date: '2019-07-01' },

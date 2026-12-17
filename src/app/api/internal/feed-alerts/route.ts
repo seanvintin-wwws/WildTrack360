@@ -3,10 +3,12 @@ import { auth } from '@/lib/clerk-server';
 import { prisma } from '@/lib/prisma';
 import { getUserRole } from '@/lib/rbac';
 import { buildFeedAlert, sydneyHour } from '@/lib/feed-alerts';
-import { FEED_ALERT_CONFIGS, recipientsFor } from '@/lib/feed-alerts-config';
+import { FEED_ALERT_CONFIGS, feedAlertRecipients } from '@/lib/feed-alerts-config';
 import { isGmailConfigured, sendGmail } from '@/lib/email/gmail';
 
 export const dynamic = 'force-dynamic';
+
+const NO_RECIPIENTS = 'Feed email has nobody to go to: add FEED_ALERT_RECIPIENTS in Vercel';
 
 /**
  * Daily flying-fox feed-volume email.
@@ -46,6 +48,11 @@ export async function GET(request: Request) {
   if (isCron) {
     if (sydneyHour(now) !== 6) return NextResponse.json({ skipped: 'not 6am in Sydney' });
     if (!isGmailConfigured()) return NextResponse.json({ error: 'Gmail not configured' }, { status: 500 });
+    const to = feedAlertRecipients();
+    if (to.length === 0) {
+      console.error(NO_RECIPIENTS);
+      return NextResponse.json({ error: NO_RECIPIENTS }, { status: 500 });
+    }
     const results = [];
     for (const config of FEED_ALERT_CONFIGS) {
       const { animals, alert } = await buildForConfig(config, now);
@@ -53,7 +60,7 @@ export async function GET(request: Request) {
         results.push({ org: config.clerkOrganizationId, sent: false, reason: animals.length ? 'no change' : 'no pups' });
         continue;
       }
-      await sendGmail({ to: recipientsFor(config), subject: alert.subject, text: alert.text, html: alert.html });
+      await sendGmail({ to, subject: alert.subject, text: alert.text, html: alert.html });
       results.push({ org: config.clerkOrganizationId, sent: true, subject: alert.subject });
     }
     return NextResponse.json({ results });
@@ -67,12 +74,13 @@ export async function GET(request: Request) {
   if ((await getUserRole(userId, orgId)) !== 'ADMIN') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
   const { alert } = await buildForConfig(config, now);
-  const recipients = recipientsFor(config);
+  const recipients = feedAlertRecipients();
 
   if (url.searchParams.get('send') === '1') {
     if (!isGmailConfigured()) {
       return NextResponse.json({ error: 'Gmail not configured: add GMAIL_USER and GMAIL_APP_PASSWORD in Vercel' }, { status: 500 });
     }
+    if (recipients.length === 0) return NextResponse.json({ error: NO_RECIPIENTS }, { status: 500 });
     await sendGmail({ to: recipients, subject: `[TEST] ${alert.subject}`, text: alert.text, html: alert.html });
     return NextResponse.json({ sent: true, to: recipients, subject: alert.subject });
   }
@@ -81,7 +89,7 @@ export async function GET(request: Request) {
   }
   return new NextResponse(
     `<!doctype html><meta charset="utf-8"><title>Feed email preview</title><body style="margin:24px">
-<p style="font:13px Arial;color:#666">Preview only. To: ${recipients.join(', ')}<br>Subject: <b>${alert.subject}</b><br>
+<p style="font:13px Arial;color:#666">Preview only. To: ${recipients.join(', ') || '<b>nobody: add FEED_ALERT_RECIPIENTS in Vercel</b>'}<br>Subject: <b>${alert.subject}</b><br>
 Would send at 6am today: <b>${alert.anyChanged ? 'yes' : 'no (no changes)'}</b> · Gmail configured: <b>${isGmailConfigured() ? 'yes' : 'no'}</b></p><hr>${alert.html}</body>`,
     { headers: { 'content-type': 'text/html; charset=utf-8' } }
   );
