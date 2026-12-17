@@ -57,5 +57,5 @@ export function forearmCorrection(
 
 /** Flying-foxes and microbats, from the common or scientific name. */
 export function isBatSpecies(name: string | null | undefined): boolean {
-  return /\bbats?\b|flying[\s-]?fox|\bmyotis\b|pipistrelle|\bpteropus\b/i.test(name ?? '');
+  return /\bbats?\b|flying[\s-]?fox|\bmyotis\b|pipistrelle|\b(pteropus|eptesicus|mormopterus)\b/i.test(name ?? '');
 }

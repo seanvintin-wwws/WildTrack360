@@ -73,6 +73,28 @@ export const VIC_SPECIES_CODES: VicSpeciesCodeEntry[] = [
   { commonName: 'Unidentified Flying-fox', code: '1807', group: 'mammal' },
 
   // ─── Mammals: Bats ────────────────────────────────────────────────────
+  // Names and codes from the drop-down in DEECA's Electronic Wildlife Shelter
+  // Record Sheet. The older Code Book names are kept below so they still work.
+  { commonName: 'Common Bent-wing Bat (eastern ssp.)', code: '1342', group: 'mammal' },
+  { commonName: 'Common Bent-wing Bat (southern ssp.)', code: '1343', group: 'mammal' },
+  { commonName: 'Eastern False Pipistrelle', code: '1372', group: 'mammal' },
+  { commonName: 'Eastern Horseshoe Bat', code: '1303', group: 'mammal' },
+  { commonName: 'Freetail Bat (eastern form)', code: '1839', group: 'mammal' },
+  { commonName: 'Inland Broad-nosed Bat', code: '1364', group: 'mammal' },
+  { commonName: 'Inland Forest Bat', code: '1819', group: 'mammal' },
+  { commonName: 'Large Forest Bat', code: '1381', group: 'mammal' },
+  { commonName: 'Little Broad-nosed Bat', code: '1362', group: 'mammal' },
+  { commonName: 'Little Forest Bat', code: '1379', group: 'mammal' },
+  { commonName: 'Southern Forest Bat', code: '1378', group: 'mammal' },
+  { commonName: 'Southern Freetail Bat (long penis)', code: '1808', group: 'mammal' },
+  { commonName: 'Southern Freetail Bat (short penis)', code: '1809', group: 'mammal' },
+  { commonName: 'Southern Myotis', code: '1357', group: 'mammal' },
+  { commonName: 'White-striped Freetail Bat', code: '1324', group: 'mammal' },
+  { commonName: 'Yellow-bellied Sheathtail Bat', code: '1321', group: 'mammal' },
+  { commonName: 'Unidentified Bat', code: '1840', group: 'mammal' },
+  { commonName: 'Unidentified Mormopterus', code: '1815', group: 'mammal' },
+  // DEECA has no separate entry for an unidentified microbat.
+  { commonName: 'Unidentified Microbat', code: '1840', group: 'mammal' },
   { commonName: 'Eastern Horseshoe-bat', code: '1303', group: 'mammal' },
   { commonName: 'Yellow-bellied Sheathtail-bat', code: '1321', group: 'mammal' },
   { commonName: 'Little Mastiff-bat', code: '1326', group: 'mammal' },
@@ -82,7 +104,8 @@ export const VIC_SPECIES_CODES: VicSpeciesCodeEntry[] = [
   { commonName: 'White-striped Mastiff-bat', code: '1324', group: 'mammal' },
   { commonName: 'Chocolate Wattled Bat', code: '1351', group: 'mammal' },
   { commonName: "Gould's Wattled Bat", code: '1349', group: 'mammal' },
-  { commonName: 'Unidentified Wattled Bat', code: '1325', group: 'mammal' },
+  // 1325 in the 2020 Code Book, but 1825 in the record sheet DEECA receives.
+  { commonName: 'Unidentified Wattled Bat', code: '1825', group: 'mammal' },
   { commonName: 'Common Bent-wing Bat', code: '1341', group: 'mammal' },
   { commonName: 'Eptesicus baverstocki', code: '1819', group: 'mammal' },
   { commonName: 'King River Eptesicus', code: '1378', group: 'mammal' },
