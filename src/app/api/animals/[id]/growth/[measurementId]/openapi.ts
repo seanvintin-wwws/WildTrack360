@@ -31,6 +31,8 @@ export const updateGrowthContract = defineContract({
       date: z.string().datetime({ offset: true }).optional(),
       weightGrams: z.number().positive().max(MAX_WEIGHT_GRAMS).nullable().optional(),
       armLengthMm: z.number().positive().max(MAX_FOREARM_MM).nullable().optional(),
+      leftForearmMm: z.number().positive().max(MAX_FOREARM_MM).nullable().optional(),
+      rightForearmMm: z.number().positive().max(MAX_FOREARM_MM).nullable().optional(),
       notes: z.string().max(2000).nullable().optional(),
     }),
   },

@@ -23,6 +23,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { EditMeasurementDialog } from "./edit-measurement-dialog";
+import { forearmSidesLabel } from "@/lib/forearm";
 import {
   type GrowthReferencePoint,
   interpolateWithinRange,
@@ -134,6 +135,11 @@ export function GrowthHistoryTable({
               </TableCell>
               <TableCell className="text-right">
                 {row.armLengthMm ?? "—"}
+                {forearmSidesLabel(row) && (
+                  <span className="block whitespace-nowrap text-xs text-muted-foreground">
+                    {forearmSidesLabel(row)}
+                  </span>
+                )}
               </TableCell>
               <TableCell className="max-w-[200px] truncate">
                 {row.notes || "—"}

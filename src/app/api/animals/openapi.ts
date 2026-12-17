@@ -1,5 +1,6 @@
 import { z } from '@/lib/openapi/registry';
 import { defineContract } from '@/lib/openapi/contract';
+import { MAX_FOREARM_MM, MAX_WEIGHT_GRAMS } from '@/lib/weigh-in';
 
 // Date fields are validated leniently as strings (Prisma serialises Date -> ISO
 // string on the wire) but documented as date-time format.
@@ -118,6 +119,22 @@ export const AnimalWithRelationsSchema = AnimalSchema.extend({
   photos: z.array(PhotoSchema),
 }).openapi('AnimalWithRelations');
 
+const forearm = () => z.number().positive().max(MAX_FOREARM_MM).nullable().optional();
+
+/** Weight and forearms taken on arrival. Saved as the animal's first weigh-in. */
+export const IntakeMeasurementSchema = z
+  .object({
+    /** Victorian calendar day, not a timestamp. */
+    measuredOn: z.iso.date(),
+    weightGrams: z.number().positive().max(MAX_WEIGHT_GRAMS).nullable().optional(),
+    leftForearmMm: forearm(),
+    rightForearmMm: forearm(),
+  })
+  .refine((m) => m.weightGrams != null || m.leftForearmMm != null || m.rightForearmMm != null, {
+    message: 'Enter a weight or a forearm',
+  })
+  .openapi('IntakeMeasurement');
+
 /**
  * Create payload. Required Prisma columns (name/species/status/dateFound have no
  * DB default) are validated; `.passthrough()` keeps every other field the handler
@@ -130,6 +147,7 @@ export const AnimalCreateSchema = z
     species: z.string().min(1),
     status: AnimalStatusEnum,
     dateFound: z.string().min(1).openapi({ format: 'date-time' }),
+    intakeMeasurement: IntakeMeasurementSchema.optional(),
   })
   .passthrough()
   .openapi('AnimalCreate');

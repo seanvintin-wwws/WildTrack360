@@ -5,6 +5,7 @@ import { canAccessAnimal, getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { route } from '@/lib/openapi/route'
 import { canRecordFor } from '@/lib/weigh-in-server'
+import { forearmCorrection } from '@/lib/forearm'
 import { deleteGrowthContract, updateGrowthContract } from './openapi'
 
 export const DELETE = route(deleteGrowthContract, async ({ params }) => {
@@ -97,7 +98,7 @@ export const PATCH = route(updateGrowthContract, async ({ params, body }) => {
     const data = {
       ...(body.date !== undefined && { date: new Date(body.date) }),
       ...(body.weightGrams !== undefined && { weightGrams: body.weightGrams }),
-      ...(body.armLengthMm !== undefined && { armLengthMm: body.armLengthMm }),
+      ...forearmCorrection(before, body),
       ...(body.notes !== undefined && { notes: body.notes?.trim() || null }),
     }
     const after = { ...before, ...data }
@@ -113,6 +114,8 @@ export const PATCH = route(updateGrowthContract, async ({ params, body }) => {
       date: m.date.toISOString(),
       weightGrams: m.weightGrams,
       armLengthMm: m.armLengthMm,
+      leftForearmMm: m.leftForearmMm,
+      rightForearmMm: m.rightForearmMm,
       notes: m.notes,
     })
     logAudit({

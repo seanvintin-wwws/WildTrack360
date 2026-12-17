@@ -1148,6 +1148,9 @@ model GrowthMeasurement {
   tailLengthMm Float?   @map("tail_length_mm")
   bodyLengthMm Float?   @map("body_length_mm")
   wingLengthMm Float?   @map("wing_length_mm")
+  // Sides are optional. arm_length_mm is the one in use: right if measured, else left.
+  leftForearmMm  Float? @map("left_forearm_mm")
+  rightForearmMm Float? @map("right_forearm_mm")
   notes        String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt

@@ -3752,6 +3752,42 @@
           }
         ]
       },
+      "IntakeMeasurement": {
+        "type": "object",
+        "properties": {
+          "measuredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "weightGrams": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 100000
+          },
+          "leftForearmMm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000
+          },
+          "rightForearmMm": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "measuredOn"
+        ]
+      },
       "AnimalCreate": {
         "type": "object",
         "properties": {
@@ -3770,6 +3806,9 @@
             "type": "string",
             "minLength": 1,
             "format": "date-time"
+          },
+          "intakeMeasurement": {
+            "$ref": "#/components/schemas/IntakeMeasurement"
           }
         },
         "required": [
@@ -3873,6 +3912,18 @@
               "null"
             ]
           },
+          "leftForearmMm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rightForearmMm": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "notes": {
             "type": [
               "string",
@@ -3907,6 +3958,8 @@
           "tailLengthMm",
           "bodyLengthMm",
           "wingLengthMm",
+          "leftForearmMm",
+          "rightForearmMm",
           "notes",
           "createdAt",
           "updatedAt",
@@ -10709,6 +10762,22 @@
                     "maximum": 100000
                   },
                   "armLengthMm": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000
+                  },
+                  "leftForearmMm": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000
+                  },
+                  "rightForearmMm": {
                     "type": [
                       "number",
                       "null"

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch, type Control } from "react-hook-form"
 import * as z from "zod"
 import { format, parse } from "date-fns"
 import { AlertTriangle, CalendarIcon, Camera, Loader2, Rocket, X } from "lucide-react"
@@ -46,6 +46,9 @@ import { useToast } from "@/hooks/use-toast"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Animal } from '@prisma/client';
 import { getUserFriendlyErrorMessage } from "@/lib/user-friendly-error"
+import { forearmInUse, isBatSpecies } from "@/lib/forearm"
+import { sydneyDate } from "@/lib/feed-alerts"
+import { MAX_FOREARM_MM, MAX_WEIGHT_GRAMS, parseMeasurement } from "@/lib/weigh-in"
 
 type CreateAnimalData = {
   vicAgeCode?: string | null;
@@ -94,6 +97,13 @@ type CreateAnimalData = {
   // Inter-org transfer provenance (NSW)
   sourceOrgAnimalId?: string | null;
   interOrgTransferReceived?: boolean;
+  /** Weight and forearms taken on arrival, saved as the first weigh-in. */
+  intakeMeasurement?: {
+    measuredOn: string;
+    weightGrams: number | null;
+    leftForearmMm: number | null;
+    rightForearmMm: number | null;
+  };
 };
 import { LocationPicker } from "@/components/location-picker"
 import { getPhotoUrl } from "@/lib/photo-url"
@@ -128,6 +138,34 @@ function extractFullSpeciesName(notes: string | null | undefined): string {
   return firstLine.startsWith(FULL_SPECIES_NAME_PREFIX)
     ? firstLine.slice(FULL_SPECIES_NAME_PREFIX.length).trim()
     : '';
+}
+
+type IntakeBoxes = {
+  species?: string;
+  speciesNotListedFullName?: string;
+  dateFound?: Date;
+  intakeWeight?: string;
+  intakeForearmLeft?: string;
+  intakeForearmRight?: string;
+  intakeMeasuredOn?: string;
+};
+
+function showsForearms(v: Pick<IntakeBoxes, 'species' | 'speciesNotListedFullName'>): boolean {
+  return isBatSpecies(v.species === SPECIES_NOT_LISTED ? v.speciesNotListedFullName : v.species);
+}
+
+function measuredDay(v: IntakeBoxes): string {
+  return v.intakeMeasuredOn || sydneyDate(v.dateFound ?? new Date());
+}
+
+/** What will be saved as the first weigh-in, or undefined when nothing was entered. */
+function readIntakeMeasurement(v: IntakeBoxes): CreateAnimalData['intakeMeasurement'] {
+  const forearms = showsForearms(v);
+  const weightGrams = parseMeasurement(v.intakeWeight ?? '', MAX_WEIGHT_GRAMS);
+  const leftForearmMm = forearms ? parseMeasurement(v.intakeForearmLeft ?? '', MAX_FOREARM_MM) : null;
+  const rightForearmMm = forearms ? parseMeasurement(v.intakeForearmRight ?? '', MAX_FOREARM_MM) : null;
+  if (weightGrams == null && leftForearmMm == null && rightForearmMm == null) return undefined;
+  return { measuredOn: measuredDay(v), weightGrams, leftForearmMm, rightForearmMm };
 }
 
 const addAnimalSchema = z.object({
@@ -167,7 +205,38 @@ const addAnimalSchema = z.object({
   vicCauseCode: z.string().optional(),
   vicFateCode: z.string().optional(),
   vicFoundRef: z.string().optional(),
+  // Optional measurements on arrival. Kept as typed until they are saved.
+  intakeWeight: z.string().optional(),
+  intakeForearmLeft: z.string().optional(),
+  intakeForearmRight: z.string().optional(),
+  /** Blank means the day the animal was found. */
+  intakeMeasuredOn: z.string().optional(),
 }).superRefine((data, ctx) => {
+  const boxes = [
+    ['intakeWeight', MAX_WEIGHT_GRAMS, 'grams'],
+    ['intakeForearmLeft', MAX_FOREARM_MM, 'millimetres'],
+    ['intakeForearmRight', MAX_FOREARM_MM, 'millimetres'],
+  ] as const;
+  for (const [path, max, unit] of boxes) {
+    // Forearm boxes are hidden for other species, so never block on them there.
+    if (path !== 'intakeWeight' && !showsForearms(data)) continue;
+    const typed = data[path]?.trim();
+    if (typed && parseMeasurement(typed, max) == null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [path],
+        message: `Enter a number in ${unit}, or leave it blank`,
+      });
+    }
+  }
+  if (readIntakeMeasurement(data)) {
+    const day = measuredDay(data);
+    if (day > sydneyDate(new Date())) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['intakeMeasuredOn'], message: 'This day is in the future' });
+    } else if (day < sydneyDate(data.dateFound)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['intakeMeasuredOn'], message: 'This is before the day the animal was found' });
+    }
+  }
   if (data.species === SPECIES_NOT_LISTED) {
     const name = (data.speciesNotListedFullName ?? '').trim();
     if (name.length < 2) {
@@ -191,6 +260,87 @@ const addAnimalSchema = z.object({
 })
 
 type AddAnimalFormValues = z.infer<typeof addAnimalSchema>
+
+/** Optional weight and forearms on arrival. Nothing here is ever required. */
+function IntakeMeasurementFields({
+  control,
+  showWeight,
+}: {
+  control: Control<z.input<typeof addAnimalSchema>, unknown, AddAnimalFormValues>
+  /** NSW already has its own initial weight box. */
+  showWeight: boolean
+}) {
+  const values = useWatch({ control })
+  const forearms = showsForearms(values)
+  if (!showWeight && !forearms) return null
+
+  const entered = readIntakeMeasurement(values)
+  const using = entered && forearmInUse(entered)
+  const bothSides = entered?.leftForearmMm != null && entered?.rightForearmMm != null
+
+  const box = (
+    name: 'intakeWeight' | 'intakeForearmLeft' | 'intakeForearmRight',
+    label: string
+  ) => (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <Input inputMode="decimal" autoComplete="off" {...field} value={field.value ?? ''} />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  )
+
+  return (
+    <fieldset className="space-y-3 rounded-md border p-3">
+      <legend className="px-1 text-sm font-medium">Measurements on arrival (optional)</legend>
+      {showWeight && box('intakeWeight', 'Weight (g)')}
+      {forearms && (
+        <>
+          <div className="grid grid-cols-2 items-start gap-3">
+            {box('intakeForearmLeft', 'Left (L) forearm (mm)')}
+            {box('intakeForearmRight', 'Right (R) forearm (mm)')}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            One is enough, both is better. Measure elbow to wrist with the wing folded. If a wing is
+            injured, leave that side blank.
+          </p>
+          {bothSides && (
+            <p className="text-sm">
+              Both are saved. Age and feeds use the right forearm ({using} mm).
+            </p>
+          )}
+        </>
+      )}
+      {entered && (
+        <FormField
+          control={control}
+          name="intakeMeasuredOn"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Day measured</FormLabel>
+              <FormControl>
+                <Input
+                  type="date"
+                  {...field}
+                  value={entered.measuredOn}
+                  max={sydneyDate(new Date())}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
+    </fieldset>
+  )
+}
 
 interface AddAnimalDialogProps {
   isOpen: boolean
@@ -333,6 +483,10 @@ export function AddAnimalDialog({
       vicCauseCode: undefined,
       vicFateCode: undefined,
       vicFoundRef: '',
+      intakeWeight: '',
+      intakeForearmLeft: '',
+      intakeForearmRight: '',
+      intakeMeasuredOn: '',
     }
   })
 
@@ -444,6 +598,10 @@ export function AddAnimalDialog({
             vicCauseCode: undefined,
             vicFateCode: undefined,
             vicFoundRef: '',
+            intakeWeight: '',
+            intakeForearmLeft: '',
+            intakeForearmRight: '',
+            intakeMeasuredOn: '',
         });
         setLocationData({
           lat: null,
@@ -609,6 +767,8 @@ export function AddAnimalDialog({
       vicCauseCode: data.vicCauseCode || null,
       vicFateCode: data.vicFateCode || null,
       vicFoundRef: data.vicFoundRef?.trim() || null,
+      // Never copied across several animals: each one needs its own weigh-in.
+      intakeMeasurement: isEditMode || isMultiIntake ? undefined : readIntakeMeasurement(data),
       // Release location fields when status is RELEASED - use same location data
       ...(isReleased && {
         releaseLocation: locationData.address || null,
@@ -1204,6 +1364,9 @@ export function AddAnimalDialog({
                 </FormItem>
               )}
             />
+            {!isEditMode && !isMultiIntake && (
+              <IntakeMeasurementFields control={form.control} showWeight={!isNSW} />
+            )}
             <FormField
               control={form.control}
               name="status"

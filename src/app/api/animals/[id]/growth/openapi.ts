@@ -19,6 +19,8 @@ export const GrowthMeasurementSchema = z
     tailLengthMm: mm(),
     bodyLengthMm: mm(),
     wingLengthMm: mm(),
+    leftForearmMm: mm(),
+    rightForearmMm: mm(),
     notes: z.string().nullable(),
     createdAt: isoDate(),
     updatedAt: isoDate(),

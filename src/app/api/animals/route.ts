@@ -7,6 +7,8 @@ import { getUserRole, getAuthorisedSpecies, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { commitAnimalId } from '@/lib/animalId/generate'
 import { route } from '@/lib/openapi/route'
+import { forearmInUse } from '@/lib/forearm'
+import { sydneyDate } from '@/lib/feed-alerts'
 import { listAnimalsContract, createAnimalContract } from './openapi'
 
 export const GET = route(listAnimalsContract, async ({ request }) => {
@@ -91,9 +93,37 @@ export const POST = route(createAnimalContract, async ({ body }) => {
 		const autoGenerate = data._autoGenerateOrgAnimalId === true
 		delete data._autoGenerateOrgAnimalId
 
+		const intake = body.intakeMeasurement
+		delete data.intakeMeasurement
+		const today = sydneyDate(new Date())
+		if (intake && intake.measuredOn > today) {
+			return NextResponse.json({ error: 'The measuring date cannot be in the future' }, { status: 400 })
+		}
+		// Saved with the animal or not at all, so a measurement is never lost quietly.
+		const saveIntake = async (tx: Prisma.TransactionClient, animalId: string) => {
+			if (!intake) return null
+			return tx.growthMeasurement.create({
+				data: {
+					animalId,
+					date: intake.measuredOn === today ? new Date() : new Date(`${intake.measuredOn}T02:00:00Z`),
+					weightGrams: intake.weightGrams ?? null,
+					armLengthMm: forearmInUse(intake),
+					leftForearmMm: intake.leftForearmMm ?? null,
+					rightForearmMm: intake.rightForearmMm ?? null,
+					clerkUserId: userId,
+					clerkOrganizationId: requestedOrgId,
+				},
+				select: { id: true },
+			})
+		}
+		const auditIntake = (measurement: { id: string } | null, animalId: string) => {
+			if (!measurement) return
+			logAudit({ userId, orgId: requestedOrgId, action: 'CREATE', entity: 'GrowthMeasurement', entityId: measurement.id, metadata: { animalId, via: 'intake' } })
+		}
+
 		if (autoGenerate) {
 			// Use a transaction to atomically claim a sequence number and create the animal
-			const created = await prisma.$transaction(async (tx) => {
+			const { created, measurement } = await prisma.$transaction(async (tx) => {
 				const generatedId = await commitAnimalId(
 					tx,
 					requestedOrgId,
@@ -101,13 +131,22 @@ export const POST = route(createAnimalContract, async ({ body }) => {
 					data.species as string
 				)
 				data.orgAnimalId = generatedId
-				return createAnimal({ ...data, clerkUserId: userId, clerkOrganizationId: requestedOrgId }, tx)
+				const created = await createAnimal({ ...data, clerkUserId: userId, clerkOrganizationId: requestedOrgId }, tx)
+				return { created, measurement: await saveIntake(tx, created.id) }
 			})
+			auditIntake(measurement, created.id)
 			logAudit({ userId, orgId: requestedOrgId, action: 'CREATE', entity: 'Animal', entityId: created.id, metadata: { name: created.name, species: created.species, orgAnimalId: created.orgAnimalId } })
 			return { data: created, status: 201 }
 		}
 
-		const created = await createAnimal({ ...data, clerkUserId: userId, clerkOrganizationId: requestedOrgId })
+		const animalData = { ...data, clerkUserId: userId, clerkOrganizationId: requestedOrgId }
+		const { created, measurement } = intake
+			? await prisma.$transaction(async (tx) => {
+					const created = await createAnimal(animalData, tx)
+					return { created, measurement: await saveIntake(tx, created.id) }
+				})
+			: { created: await createAnimal(animalData), measurement: null }
+		auditIntake(measurement, created.id)
 		logAudit({ userId, orgId: requestedOrgId, action: 'CREATE', entity: 'Animal', entityId: created.id, metadata: { name: created.name, species: created.species, orgAnimalId: created.orgAnimalId } })
 		return { data: created, status: 201 }
 	} catch (err) {

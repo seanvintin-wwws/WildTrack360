@@ -50,7 +50,7 @@ const D = new Date('2026-01-01T00:00:00.000Z');
 const measurement = {
   id: 'm-1', animalId: 'animal-1', date: D, weightGrams: 420, headLengthMm: null, earLengthMm: null,
   armLengthMm: null, legLengthMm: null, footLengthMm: null, tailLengthMm: null, bodyLengthMm: null,
-  wingLengthMm: null, notes: null, createdAt: D, updatedAt: D, clerkUserId: 'user-1', clerkOrganizationId: 'org-1',
+  wingLengthMm: null, leftForearmMm: null, rightForearmMm: null, notes: null, createdAt: D, updatedAt: D, clerkUserId: 'user-1', clerkOrganizationId: 'org-1',
 };
 const idCtx = { params: Promise.resolve({ id: 'animal-1' }) };
 const mCtx = { params: Promise.resolve({ id: 'animal-1', measurementId: 'm-1' }) };
