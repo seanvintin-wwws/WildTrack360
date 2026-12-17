@@ -48,6 +48,8 @@ import {
   sexCurvesIdentical,
   summariseAnimal,
 } from "@/lib/growth-comparison";
+import { ZoomableChart } from "@/components/growth/chart-zoom";
+import { axisTicks, roundRange, type ChartView } from "@/lib/chart-zoom";
 import { wombarooChartFor } from "@/lib/wombaroo-charts";
 import { isGouldsWattledBat } from "@/lib/goulds-wattled-bat-chart";
 import { GouldsWattledBatStages } from "@/components/growth/goulds-wattled-bat-stages";
@@ -259,6 +261,13 @@ export default function GrowthComparisonClient({
     };
   }, [prepared, selected, metric, showExpected, showWombaroo, showPinson, wombaroo, pinsonApplies, referenceRows, oneCurve]);
 
+  const fullView = useMemo<ChartView>(() => {
+    const values = rows.flatMap(({ ageDays: _age, ...series }) =>
+      Object.values(series).filter((v): v is number => typeof v === "number")
+    );
+    return { x: [0, Math.max(1, ...rows.map((r) => r.ageDays))], y: roundRange(values) };
+  }, [rows]);
+
   const unit = COMPARISON_METRICS[metric].unit;
   const referenceSource = referenceRows.find((r) => r.reference)?.reference ?? null;
 
@@ -356,54 +365,61 @@ export default function GrowthComparisonClient({
             {plotted.length === 0 && expectedKeys.length === 0 ? (
               <p className="text-sm text-muted-foreground">Tick at least one animal to plot it.</p>
             ) : (
-              <ResponsiveContainer width="100%" height={400}>
-                <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 24, left: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="ageDays"
-                    type="number"
-                    domain={[0, "dataMax"]}
-                    allowDecimals={false}
-                    label={{ value: "Age (days)", position: "insideBottom", offset: -12 }}
-                  />
-                  <YAxis
-                    domain={["auto", "auto"]}
-                    label={{ value: `${COMPARISON_METRICS[metric].label} (${unit})`, angle: -90, position: "insideLeft" }}
-                  />
-                  <Tooltip
-                    formatter={(value: number, name: string) => [`${value} ${unit}`, name]}
-                    labelFormatter={(age) => `Day ${age}`}
-                  />
-                  <Legend verticalAlign="top" wrapperStyle={{ paddingBottom: 8 }} />
-                  {expectedKeys.map(({ key, name, colour, dash }) => (
-                    <Line
-                      key={key}
-                      type="monotone"
-                      dataKey={key}
-                      name={name}
-                      stroke={colour}
-                      strokeDasharray={dash}
-                      strokeWidth={2}
-                      dot={false}
-                      connectNulls
-                      isAnimationActive={false}
-                    />
-                  ))}
-                  {plotted.map((p) => (
-                    <Line
-                      key={p.animal.id}
-                      type="monotone"
-                      dataKey={`a_${p.animal.id}`}
-                      name={label(p.animal)}
-                      stroke={p.colour}
-                      strokeWidth={2}
-                      dot={{ r: 4 }}
-                      connectNulls
-                      isAnimationActive={false}
-                    />
-                  ))}
-                </LineChart>
-              </ResponsiveContainer>
+              <ZoomableChart full={fullView} resetKey={`${species}:${metric}`}>
+                {(view) => (
+                  <ResponsiveContainer width="100%" height={400}>
+                    <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 24, left: 8 }}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis
+                        dataKey="ageDays"
+                        type="number"
+                        domain={view.x}
+                        ticks={axisTicks(view.x, 1)}
+                        allowDataOverflow
+                        label={{ value: "Age (days)", position: "insideBottom", offset: -12 }}
+                      />
+                      <YAxis
+                        domain={view.y}
+                        ticks={axisTicks(view.y)}
+                        allowDataOverflow
+                        label={{ value: `${COMPARISON_METRICS[metric].label} (${unit})`, angle: -90, position: "insideLeft" }}
+                      />
+                      <Tooltip
+                        formatter={(value: number, name: string) => [`${value} ${unit}`, name]}
+                        labelFormatter={(age) => `Day ${age}`}
+                      />
+                      <Legend verticalAlign="top" wrapperStyle={{ paddingBottom: 8 }} />
+                      {expectedKeys.map(({ key, name, colour, dash }) => (
+                        <Line
+                          key={key}
+                          type="monotone"
+                          dataKey={key}
+                          name={name}
+                          stroke={colour}
+                          strokeDasharray={dash}
+                          strokeWidth={2}
+                          dot={false}
+                          connectNulls
+                          isAnimationActive={false}
+                        />
+                      ))}
+                      {plotted.map((p) => (
+                        <Line
+                          key={p.animal.id}
+                          type="monotone"
+                          dataKey={`a_${p.animal.id}`}
+                          name={label(p.animal)}
+                          stroke={p.colour}
+                          strokeWidth={2}
+                          dot={{ r: 4 }}
+                          connectNulls
+                          isAnimationActive={false}
+                        />
+                      ))}
+                    </LineChart>
+                  </ResponsiveContainer>
+                )}
+              </ZoomableChart>
             )}
           </CardContent>
         </Card>
