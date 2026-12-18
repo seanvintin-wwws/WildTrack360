@@ -51,6 +51,13 @@ const tools = [
     icon: Bird,
   },
   {
+    href: '/tools/feed-calculator/marsupial',
+    title: 'Joey Feed Calculator',
+    description:
+      "Daily milk for kangaroo, wallaby, wombat, koala, possum and sugar glider joeys. Pick Wombaroo or Biolac milk; each uses its own maker's figures.",
+    icon: PawPrint,
+  },
+  {
     href: '/tools/feed-calculator/macropod',
     title: 'Macropod Joey Feed Calculator',
     description:

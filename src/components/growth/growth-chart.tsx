@@ -17,11 +17,21 @@ import { type GrowthReferencePoint, interpolateWithinRange } from "@/lib/growth-
 import type { GrowthMeasurement } from "@prisma/client";
 import { differenceInDays } from "date-fns";
 
-export type GrowthChartMetric = "weightGrams" | "armLengthMm";
+export type GrowthChartMetric =
+  | "weightGrams"
+  | "armLengthMm"
+  | "tailLengthMm"
+  | "footLengthMm"
+  | "headLengthMm"
+  | "legLengthMm";
 
 const METRIC_META: Record<GrowthChartMetric, { label: string; unit: string; noun: string }> = {
   weightGrams: { label: "Weight (g)", unit: "g", noun: "weight" },
   armLengthMm: { label: "Forearm (mm)", unit: "mm", noun: "forearm" },
+  tailLengthMm: { label: "Tail (mm)", unit: "mm", noun: "tail" },
+  footLengthMm: { label: "Foot (mm)", unit: "mm", noun: "foot" },
+  headLengthMm: { label: "Head (mm)", unit: "mm", noun: "head" },
+  legLengthMm: { label: "Leg (mm)", unit: "mm", noun: "leg" },
 };
 
 interface GrowthChartProps {

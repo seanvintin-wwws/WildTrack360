@@ -13,6 +13,15 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { GrowthChartMetric } from "./growth-chart";
 import { PINSON_CHART_SOURCE, pinsonAgesSpecies, pinsonReference } from "@/lib/pinson-ghff-chart";
 import { wombarooChartFor } from "@/lib/wombaroo-charts";
+import { wombarooMarsupialChartFor, type WombarooChartRow } from "@/lib/wombaroo-marsupial-charts";
+
+/** Measurements Wombaroo prints for marsupials, in the order its charts use. */
+const MARSUPIAL_METRICS: { metric: GrowthChartMetric; rowField: keyof WombarooChartRow; label: string }[] = [
+  { metric: "tailLengthMm", rowField: "tailMm", label: "Tail" },
+  { metric: "footLengthMm", rowField: "footMm", label: "Foot" },
+  { metric: "headLengthMm", rowField: "headMm", label: "Head" },
+  { metric: "legLengthMm", rowField: "legMm", label: "Leg" },
+];
 import { isGouldsWattledBat } from "@/lib/goulds-wattled-bat-chart";
 import { type ReferenceRow, referenceForSex } from "@/lib/growth-comparison";
 import { GouldsWattledBatStages } from "./goulds-wattled-bat-stages";
@@ -48,7 +57,9 @@ export function GrowthTab({
   // Pinson's chart); every other species uses its stored (DEECA) reference.
   const pinsonApplies = pinsonAgesSpecies(animal.species);
   const wombaroo = useMemo(() => wombarooChartFor(animal.species), [animal.species]);
-  const [compareAgainst, setCompareAgainst] = useState<CompareAgainst>("pinson");
+  // Marsupials with a Wombaroo chart start on it; bats keep their existing default.
+  const marsupialChart = useMemo(() => wombarooMarsupialChartFor(animal.species), [animal.species]);
+  const [compareAgainst, setCompareAgainst] = useState<CompareAgainst>(marsupialChart ? "wombaroo" : "pinson");
   const [metric, setMetric] = useState<GrowthChartMetric>("weightGrams");
   const effective: CompareAgainst =
     (compareAgainst === "pinson" && !pinsonApplies) || (compareAgainst === "wombaroo" && !wombaroo)
@@ -160,7 +171,15 @@ export function GrowthTab({
             <Tabs value={metric} onValueChange={(v) => setMetric(v as GrowthChartMetric)}>
               <TabsList>
                 <TabsTrigger value="weightGrams">Weight</TabsTrigger>
-                <TabsTrigger value="armLengthMm">Forearm</TabsTrigger>
+                {marsupialChart ? (
+                  MARSUPIAL_METRICS.filter((m) => marsupialChart.rows.some((r) => r[m.rowField] != null)).map((m) => (
+                    <TabsTrigger key={m.metric} value={m.metric}>
+                      {m.label}
+                    </TabsTrigger>
+                  ))
+                ) : (
+                  <TabsTrigger value="armLengthMm">Forearm</TabsTrigger>
+                )}
               </TabsList>
             </Tabs>
             {wombaroo && (

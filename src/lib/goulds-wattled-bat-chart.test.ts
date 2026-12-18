@@ -35,7 +35,7 @@ describe("Gould's wattled bat chart", () => {
     expect(isGouldsWattledBat('Chocolate Wattled Bat')).toBe(false);
     expect(wombarooChartFor("Gould's Wattled Bat")?.source).toMatch(/Gould/);
     expect(wombarooChartFor('Grey-headed Flying Fox')?.reference[0].weightGrams).toBe(75);
-    expect(wombarooChartFor('Common Brushtail Possum')).toBeNull();
+    expect(wombarooChartFor('Tammar wallaby')).toBeNull(); // a species with no Wombaroo chart (possums now have one)
   });
 
   it('finds the stage reached, and none outside the chart', () => {
