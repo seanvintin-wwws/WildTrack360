@@ -186,7 +186,8 @@ const addAnimalSchema = z.object({
     error: (issue) => issue.input === undefined ? "Status is required" : undefined
   }),
   rescueLocation: z.string().optional(),
-  rescueCoordinates: z.object({ lat: z.number(), lng: z.number() }).optional(),
+  // Saved records with no map pin hold null here, which must not block a save.
+  rescueCoordinates: z.object({ lat: z.number(), lng: z.number() }).nullish().transform(v => v ?? undefined),
   // Detailed address fields
   rescueAddress: z.string().optional(),
   rescueSuburb: z.string().optional(),
@@ -469,7 +470,7 @@ export function AddAnimalDialog({
       status: animalToEdit.status,
       dateFound: new Date(animalToEdit.dateFound),
       rescueLocation: animalToEdit.rescueLocation || '',
-      rescueCoordinates: (animalToEdit.rescueCoordinates as { lat: number; lng: number } | undefined),
+      rescueCoordinates: (animalToEdit.rescueCoordinates as { lat: number; lng: number } | null) ?? undefined,
       rescueAddress: animalToEdit.rescueAddress || '',
       rescueSuburb: animalToEdit.rescueSuburb || '',
       rescuePostcode: animalToEdit.rescuePostcode || '',
@@ -575,7 +576,7 @@ export function AddAnimalDialog({
             status: animalToEdit.status,
             dateFound: new Date(animalToEdit.dateFound),
             rescueLocation: animalToEdit.rescueLocation || '',
-            rescueCoordinates: (animalToEdit.rescueCoordinates as { lat: number; lng: number } | undefined),
+            rescueCoordinates: (animalToEdit.rescueCoordinates as { lat: number; lng: number } | null) ?? undefined,
             rescueAddress: animalToEdit.rescueAddress || '',
             rescueSuburb: animalToEdit.rescueSuburb || '',
             rescuePostcode: animalToEdit.rescuePostcode || '',
@@ -741,6 +742,18 @@ export function AddAnimalDialog({
     } finally {
       setIsUploadingPhoto(false)
     }
+  }
+
+  // If a check stops the save, say so. A field the form doesn't show could otherwise block it silently.
+  function onInvalid(errors: Record<string, { message?: unknown } | undefined>) {
+    const first = Object.entries(errors).find(([, e]) => e)
+    const message = first && typeof first[1]?.message === 'string' ? first[1].message : 'Please check the form.'
+    toast({
+      variant: 'destructive',
+      title: isEditMode ? 'Changes not saved' : 'Animal not saved',
+      description: message,
+      duration: 8000,
+    })
   }
 
   async function onSubmit(data: AddAnimalFormValues): Promise<boolean> {
@@ -940,7 +953,7 @@ export function AddAnimalDialog({
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-4">
             <FormField
               control={form.control}
               name="orgAnimalId"
@@ -1718,7 +1731,7 @@ export function AddAnimalDialog({
                       const success = await onSubmit(data);
                       if (!success) return;
                       router.push(`/compliance/release-checklist/new?animalId=${animalToEdit.id}`);
-                    })();
+                    }, onInvalid)();
                   }}
                 >
                   <Rocket className="mr-2 h-4 w-4" />
