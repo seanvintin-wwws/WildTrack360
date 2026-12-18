@@ -1509,7 +1509,10 @@ export function AddAnimalDialog({
                       <FormControl>
                         <Input 
                           type="number" 
-                          placeholder="e.g., 250" 
+                          step="any"
+                          min={0}
+                          inputMode="decimal"
+                          placeholder="e.g., 250 or 5.28" 
                           {...field}
                           value={field.value ?? ''}
                           onChange={e => {

@@ -46,7 +46,7 @@ model Animal {
 
   // NSW-specific fields
   encounterType       String? @map("encounter_type")
-  initialWeightGrams  Int?    @map("initial_weight_grams")
+  initialWeightGrams  Float?  @map("initial_weight_grams")
   weightUnit          String? @default("g") @map("weight_unit")
   animalCondition     String? @map("animal_condition")
   pouchCondition      String? @map("pouch_condition")

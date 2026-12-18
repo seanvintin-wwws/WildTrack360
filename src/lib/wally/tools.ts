@@ -467,7 +467,7 @@ export function buildWallyTools(context: WallyToolContext): ToolSet {
           .describe('Date found/rescued, ISO format; defaults to today'),
         rescueLocation: z.string().optional().describe('Where the animal was found'),
         rescueSuburb: z.string().optional(),
-        initialWeightGrams: z.number().int().positive().optional(),
+        initialWeightGrams: z.number().positive().optional().describe('Grams; decimals allowed (e.g. 5.28 for a microbat)'),
         notes: z.string().optional(),
         carerEmail: z
           .string()
