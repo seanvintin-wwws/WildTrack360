@@ -12,7 +12,8 @@
  *   straight lines between printed ages only.
  * - Feed volumes are mL per day of the named WOMBAROO milk only. They must not
  *   be applied to Biolac, goat's milk or any other formula.
- * - Wombaroo does not print feeds per day on these charts, so none is given.
+ * - The charts print the total mL per day but not how many feeds to split it
+ *   into, so the app gives no number of feeds.
  * - Transition rows: the total is split between two milks as printed in the note.
  * - Weaning rows: Wombaroo marks measurements "Not Valid"; only age and feed
  *   are kept. Feed then depends on solids eaten.
@@ -332,7 +333,7 @@ export const COMMON_RINGTAIL_POSSUM: WombarooSpeciesChart = {
   sourceUrl: 'https://wombaroo.com.au/wp-content/uploads/2026/11/common-ringtail-possum-growth-feeding-chart.pdf',
   speciesNames: ["common ringtail possum", "ringtail possum", "pseudocheirus peregrinus"],
   milks: ["Wombaroo Possum Milk Replacer <0.8", "Wombaroo Possum Milk Replacer >0.8"],
-  chartNote: "Wombaroo notes the Western Ringtail (Pseudocheirus occidentalis) has a shorter pouch life and faster growth rate; this chart is for the Common Ringtail.",
+  chartNote: "Wombaroo notes: \"The Western Ringtail (Pseudocheirus occidentalis) has a shorter pouch life and faster growth rate, first emerging from the pouch at about 95 days (125g), fully out of the pouch around 104 days (130-150g), and weaning at a heavier weight (approx.550g).\" This chart is for the Common Ringtail.",
   rows: [
     { ageDays: 60, tailMm: 75, footMm: null, headMm: 25, legMm: null, weightGrams: 35, feedMlPerDay: 9, stage: 'milk', milk: "Wombaroo Possum Milk Replacer <0.8", note: null },
     { ageDays: 70, tailMm: 90, footMm: null, headMm: 28, legMm: null, weightGrams: 38, feedMlPerDay: 10, stage: 'milk', milk: "Wombaroo Possum Milk Replacer <0.8", note: null },
