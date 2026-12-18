@@ -152,13 +152,13 @@ const staticNavigationItems: CommandItem[] = [
     keywords: ['flying fox', 'feed', 'milk'],
   },
   {
-    id: 'macropod-calculator',
-    title: 'Macropod Joey Feed Calculator',
-    subtitle: 'Formula stage and daily feed plans',
-    href: '/tools/feed-calculator/macropod',
+    id: 'joey-feed-calculator',
+    title: 'Joey Feed Calculator',
+    subtitle: 'Wombaroo or Biolac milk for marsupial joeys',
+    href: '/tools/feed-calculator/marsupial',
     group: 'Tools',
     icon: 'calculator',
-    keywords: ['kangaroo', 'wallaby', 'joey', 'feed'],
+    keywords: ['kangaroo', 'wallaby', 'wombat', 'koala', 'possum', 'glider', 'joey', 'feed', 'milk'],
   },
   {
     id: 'admin',

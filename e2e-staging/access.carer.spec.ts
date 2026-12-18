@@ -31,7 +31,7 @@ const ALLOWED_PAGES: string[] = [
   '/tools',
   '/tools/feed-roster',
   '/tools/feed-calculator/flying-fox',
-  '/tools/feed-calculator/macropod',
+  '/tools/feed-calculator/marsupial',
 ];
 
 for (const path of GATED_PAGES) {

@@ -13,6 +13,10 @@ import {
   wombarooMarsupialChartFor,
   wombarooMarsupialReference,
   wombarooRowForWeight,
+  wombarooRowForAge,
+  estimateAgeFromMeasurement,
+  ageMeasurementsFor,
+  typicalWeightForAge,
 } from './wombaroo-marsupial-charts';
 import { wombarooChartFor } from './wombaroo-charts';
 import { WOMBAROO_CHART_SOURCE } from './wombaroo-ghff-chart';
@@ -356,5 +360,68 @@ describe('feed lookup by weight (printed rows only, never estimated)', () => {
   it('rejects nonsense weights', () => {
     expect(wombarooRowForWeight(SUGAR_GLIDER, 0)).toBeNull();
     expect(wombarooRowForWeight(SUGAR_GLIDER, Number.NaN)).toBeNull();
+  });
+});
+
+describe('milk stage by age (Wombaroo: "Transition milk according to age of joey (not weight)")', () => {
+  it('returns the printed row at or before the age', () => {
+    expect(wombarooRowForAge(EASTERN_GREY_KANGAROO, 135)).toMatchObject({
+      kind: 'row',
+      row: { ageDays: 130, milk: 'Wombaroo Kangaroo Milk Replacer 0.4' },
+      nextRow: { ageDays: 140 },
+    });
+  });
+  it('lands on transition and weaning rows by age', () => {
+    expect(wombarooRowForAge(EASTERN_GREY_KANGAROO, 213)).toMatchObject({
+      kind: 'row',
+      row: { stage: 'transition', note: '90 mL 0.6 milk + 30 mL >0.7 milk' },
+    });
+    expect(wombarooRowForAge(COMMON_WOMBAT, 330)).toMatchObject({ kind: 'row', row: { stage: 'weaning', ageDays: 320, feedMlPerDay: 180 } });
+  });
+  it('younger than the first printed row gives no stage', () => {
+    expect(wombarooRowForAge(SWAMP_WALLABY, 50)).toMatchObject({ kind: 'below-chart', firstRow: { ageDays: 60 } });
+  });
+  it('rejects nonsense ages', () => {
+    expect(wombarooRowForAge(SWAMP_WALLABY, -1)).toBeNull();
+    expect(wombarooRowForAge(SWAMP_WALLABY, Number.NaN)).toBeNull();
+  });
+
+  it('an underweight joey keeps the milk for its AGE, and its amount follows its WEIGHT', () => {
+    // Eastern grey, 230 days old (>0.7 milk) but weighing only 990 g.
+    const stage = wombarooRowForAge(EASTERN_GREY_KANGAROO, 230);
+    expect(stage).toMatchObject({ kind: 'row', row: { milk: 'Wombaroo Kangaroo Milk Replacer >0.7' } });
+    // Wombaroo's own example: "a 1 kg Eastern Grey Kangaroo joey normally receiving 100 mL per day".
+    expect(wombarooRowForWeight(EASTERN_GREY_KANGAROO, 1000)).toMatchObject({ kind: 'row', row: { weightGrams: 990, feedMlPerDay: 100 } });
+    // Weight alone would have put it on a younger milk (the old mistake):
+    const byWeight = wombarooRowForWeight(EASTERN_GREY_KANGAROO, 1000);
+    expect(byWeight?.kind === 'row' && byWeight.row.stage).toBe('transition');
+    expect(typicalWeightForAge(EASTERN_GREY_KANGAROO, 230)?.weightGrams).toBe(2070);
+  });
+});
+
+describe('age from a measurement', () => {
+  it('lists the measurements each chart prints, head first', () => {
+    expect(ageMeasurementsFor(EASTERN_GREY_KANGAROO)).toEqual(['headMm', 'footMm', 'tailMm']);
+    expect(ageMeasurementsFor(SWAMP_WALLABY)).toEqual(['headMm', 'footMm']);
+    expect(ageMeasurementsFor(RED_NECKED_WALLABY)).toEqual(['footMm', 'tailMm']);
+    expect(ageMeasurementsFor(SOUTHERN_KOALA)).toEqual(['headMm']);
+    expect(ageMeasurementsFor(SUGAR_GLIDER)).toEqual(['headMm', 'legMm']);
+  });
+  it('an exact printed value returns that age', () => {
+    expect(estimateAgeFromMeasurement(EASTERN_GREY_KANGAROO, 'headMm', 69)).toEqual({ kind: 'estimate', ageDays: 130, exact: true });
+  });
+  it('a value between rows is read off the straight line between them', () => {
+    // EGK head 73 mm at day 140, 77 mm at day 150 -> 75 mm is day 145.
+    expect(estimateAgeFromMeasurement(EASTERN_GREY_KANGAROO, 'headMm', 75)).toEqual({ kind: 'estimate', ageDays: 145, exact: false });
+  });
+  it('a repeated printed value gives the earliest age', () => {
+    // Ringtail head is 35 mm at both day 90 and day 92.
+    expect(estimateAgeFromMeasurement(COMMON_RINGTAIL_POSSUM, 'headMm', 35)).toEqual({ kind: 'estimate', ageDays: 90, exact: true });
+  });
+  it('never guesses outside the printed range', () => {
+    expect(estimateAgeFromMeasurement(COMMON_BRUSHTAIL_POSSUM, 'headMm', 30)).toEqual({ kind: 'below-chart', firstMm: 36, firstAgeDays: 80 });
+    expect(estimateAgeFromMeasurement(COMMON_BRUSHTAIL_POSSUM, 'headMm', 70)).toEqual({ kind: 'above-chart', lastMm: 64, lastAgeDays: 150 });
+    expect(estimateAgeFromMeasurement(SOUTHERN_KOALA, 'footMm', 50)).toBeNull();
+    expect(estimateAgeFromMeasurement(SOUTHERN_KOALA, 'headMm', 0)).toBeNull();
   });
 });

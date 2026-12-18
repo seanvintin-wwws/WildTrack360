@@ -16,6 +16,12 @@
  * - Transition rows: the total is split between two milks as printed in the note.
  * - Weaning rows: Wombaroo marks measurements "Not Valid"; only age and feed
  *   are kept. Feed then depends on solids eaten.
+ * - Milk STAGE is chosen by age, and daily VOLUME by actual body weight, as
+ *   Wombaroo's guide "Caring for underweight or malnourished marsupial joeys"
+ *   (2026) says: "Estimate age to choose the correct milk", "Set feed volume by
+ *   actual body weight", "Transition milk according to age of joey (not
+ *   weight)". Their measuring guide: "Body weight is not an accurate indicator
+ *   of age"; head length is "generally the most accurate".
  *
  * Does not touch the flying-fox or microbat charts.
  */
@@ -429,4 +435,71 @@ export function wombarooRowForWeight(chart: WombarooSpeciesChart, weightGrams: n
   let idx = 0;
   for (let i = 0; i < measured.length; i++) if (measured[i].weightGrams! <= weightGrams) idx = i;
   return { kind: 'row', row: measured[idx], nextRow: measured[idx + 1] ?? null };
+}
+
+/** Measurements that can be used to estimate age, as printed on the charts. */
+export type AgeMeasurement = 'headMm' | 'footMm' | 'tailMm' | 'legMm';
+export const AGE_MEASUREMENT_LABELS: Record<AgeMeasurement, string> = {
+  headMm: 'Head length',
+  footMm: 'Foot length',
+  tailMm: 'Tail length',
+  legMm: 'Leg length',
+};
+
+/** The measurements this chart prints, head first (Wombaroo: the most accurate). */
+export function ageMeasurementsFor(chart: WombarooSpeciesChart): AgeMeasurement[] {
+  return (['headMm', 'footMm', 'tailMm', 'legMm'] as const).filter((f) => chart.rows.some((r) => r[f] != null));
+}
+
+export type AgeEstimate =
+  | { kind: 'estimate'; ageDays: number; exact: boolean }
+  | { kind: 'below-chart'; firstMm: number; firstAgeDays: number }
+  | { kind: 'above-chart'; lastMm: number; lastAgeDays: number };
+
+/**
+ * Estimate age from one body measurement. Straight line between the two
+ * printed rows either side (the same way the growth curves are drawn).
+ * Never extrapolates: outside the printed range it says so instead.
+ */
+export function estimateAgeFromMeasurement(
+  chart: WombarooSpeciesChart,
+  field: AgeMeasurement,
+  mm: number
+): AgeEstimate | null {
+  if (!Number.isFinite(mm) || mm <= 0) return null;
+  const pts = chart.rows.filter((r) => r[field] != null).map((r) => ({ age: r.ageDays, v: r[field] as number }));
+  if (pts.length < 2) return null;
+  if (mm < pts[0].v) return { kind: 'below-chart', firstMm: pts[0].v, firstAgeDays: pts[0].age };
+  const last = pts[pts.length - 1];
+  if (mm > last.v) return { kind: 'above-chart', lastMm: last.v, lastAgeDays: last.age };
+  for (let i = 0; i < pts.length; i++) {
+    if (pts[i].v === mm) {
+      // Several printed ages can share a value (e.g. ringtail head 35 mm at days 90 and 92): use the earliest.
+      return { kind: 'estimate', ageDays: pts[i].age, exact: true };
+    }
+    if (i < pts.length - 1 && mm > pts[i].v && mm < pts[i + 1].v) {
+      const f = (mm - pts[i].v) / (pts[i + 1].v - pts[i].v);
+      return { kind: 'estimate', ageDays: Math.round(pts[i].age + f * (pts[i + 1].age - pts[i].age)), exact: false };
+    }
+  }
+  return null;
+}
+
+export type WombarooAgeLookup =
+  | { kind: 'below-chart'; firstRow: WombarooChartRow }
+  | { kind: 'row'; row: WombarooChartRow; nextRow: WombarooChartRow | null };
+
+/** Wombaroo's printed row for an age: the last printed row at or before that age. Used to choose the milk. */
+export function wombarooRowForAge(chart: WombarooSpeciesChart, ageDays: number): WombarooAgeLookup | null {
+  if (!Number.isFinite(ageDays) || ageDays < 0) return null;
+  if (ageDays < chart.rows[0].ageDays) return { kind: 'below-chart', firstRow: chart.rows[0] };
+  let idx = 0;
+  for (let i = 0; i < chart.rows.length; i++) if (chart.rows[i].ageDays <= ageDays) idx = i;
+  return { kind: 'row', row: chart.rows[idx], nextRow: chart.rows[idx + 1] ?? null };
+}
+
+/** Typical weight Wombaroo prints for an age (the row at or before it), for comparing a joey's actual weight. */
+export function typicalWeightForAge(chart: WombarooSpeciesChart, ageDays: number): WombarooChartRow | null {
+  const measured = chart.rows.filter((r) => r.weightGrams != null && r.ageDays <= ageDays);
+  return measured.length ? measured[measured.length - 1] : null;
 }

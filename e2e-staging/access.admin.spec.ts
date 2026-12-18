@@ -34,7 +34,7 @@ const ADMIN_PAGES: string[] = [
   '/tools',
   '/tools/feed-roster',
   '/tools/feed-calculator/flying-fox',
-  '/tools/feed-calculator/macropod',
+  '/tools/feed-calculator/marsupial',
   '/tools/reporting',
 ];
 

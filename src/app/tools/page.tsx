@@ -57,13 +57,6 @@ const tools = [
       "Daily milk for kangaroo, wallaby, wombat, koala, possum and sugar glider joeys. Pick Wombaroo or Biolac milk; each uses its own maker's figures.",
     icon: PawPrint,
   },
-  {
-    href: '/tools/feed-calculator/macropod',
-    title: 'Macropod Joey Feed Calculator',
-    description:
-      'Determine the correct Wombaroo formula stage and daily feed plan for Eastern Grey Kangaroos, Red-necked Wallabies, Swamp Wallabies and Common Wallaroos.',
-    icon: PawPrint,
-  },
 ];
 
 export default function ToolsPage() {

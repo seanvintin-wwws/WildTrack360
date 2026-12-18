@@ -223,10 +223,10 @@ const WALLY_DOCS_TOPICS = [
     appAreas: [
       '/tools/feed-roster',
       '/tools/feed-calculator/flying-fox',
-      '/tools/feed-calculator/macropod',
+      '/tools/feed-calculator/marsupial',
     ],
     useFor:
-      'feeding schedule, overdue feeds, quick feed logging, flying fox and macropod formula calculations',
+      'feeding schedule, overdue feeds, quick feed logging, flying fox and marsupial joey (Wombaroo/Biolac) milk calculations',
     keyPoints: [
       'Feed roster tracks last-fed timestamps and when the next feed is due for animals in care.',
       'Feed calculators provide guideline volumes and stages; users still need vet and manufacturer confirmation.',

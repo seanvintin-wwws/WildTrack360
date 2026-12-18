@@ -329,20 +329,6 @@ const clips: Clip[] = [
     },
   },
   {
-    name: "macropod-calculator",
-    path: "/tools/feed-calculator/macropod",
-    waitFor: "Joey Details",
-    action: async (page) => {
-      await settle(page, 1000);
-      await page.getByLabel("Weight (g)").fill("1850");
-      await page.getByLabel(/Age.*optional/).fill("210");
-      await page.getByText("Feed Plan", { exact: false }).first().waitFor({ timeout: 5000 });
-      await settle(page, 1300);
-      await smoothScroll(page, 360, 1900);
-      await settle(page, 1200);
-    },
-  },
-  {
     name: "admin",
     path: "/admin",
     waitFor: "Admin Panel",
