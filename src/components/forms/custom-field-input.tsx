@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { CustomFormField } from '@/lib/forms/custom-forms';
+import { isoToLocalInput, localInputToIso } from '@/lib/datetime-local';
 
 interface CustomFieldInputProps {
   field: CustomFormField;
@@ -105,9 +106,16 @@ export function CustomFieldInput({
           type={field.type === 'date' ? 'date' : 'datetime-local'}
           value={(() => {
             if (!value || typeof value !== 'string') return '';
-            return field.type === 'date' ? value.slice(0, 10) : value.slice(0, 16);
+            // Date-and-time values are stored as UTC; show them in local time.
+            return field.type === 'date' ? value.slice(0, 10) : isoToLocalInput(value);
           })()}
-          onChange={(e) => onChange(e.target.value || null)}
+          onChange={(e) =>
+            onChange(
+              field.type === 'date'
+                ? e.target.value || null
+                : localInputToIso(e.target.value)
+            )
+          }
           disabled={disabled}
         />
       );

@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { format } from "date-fns";
+import { currentLocalTime, localDateAndTimeToIso } from "@/lib/datetime-local";
 import { CalendarIcon, PlusCircle, Clock } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -64,7 +65,7 @@ export function AddRecordForm({ animalId, onRecordAdd }: AddRecordFormProps) {
     defaultValues: {
       type: "General",
       date: new Date(),
-      time: new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+      time: currentLocalTime(),
       notes: "",
     },
   });
@@ -87,7 +88,14 @@ export function AddRecordForm({ animalId, onRecordAdd }: AddRecordFormProps) {
 
     // Create datetime string by combining date and time
     const dateStr = format(data.date, "yyyy-MM-dd");
-    const datetimeStr = `${dateStr}T${data.time}:00`;
+    // Convert in the browser (which knows the carer's time zone) so the server
+    // never has to guess. Sending "2026-12-18T17:28:00" without a zone made
+    // UTC servers save records 11 hours in the future.
+    const datetimeStr = localDateAndTimeToIso(dateStr, data.time);
+    if (!datetimeStr) {
+      form.setError("time", { message: "Please enter a valid time." });
+      return;
+    }
 
     // Map UI type to backend enum keys the API expects
     const typeMap: Record<string, string> = {
@@ -120,7 +128,7 @@ export function AddRecordForm({ animalId, onRecordAdd }: AddRecordFormProps) {
     form.reset({
       type: "General",
       date: new Date(),
-      time: new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+      time: currentLocalTime(),
       notes: "",
       weight: "",
       height: "",
