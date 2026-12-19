@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useCallback, useRef } from 'react';
-import { GoogleMap, Marker, useJsApiLoader } from '@react-google-maps/api';
-import { MapPin, Crosshair, Upload, X, Loader2, Map, Satellite } from 'lucide-react';
+import { OsmMap } from '@/components/osm/osm-map';
+import { reverseGeocode as lookupAddress } from '@/lib/geocode';
+import { MapPin, Crosshair, Upload, X, Loader2 } from 'lucide-react';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { PHOTO_ACCEPT, preparePhotoForUpload, readUploadError } from '@/lib/upload-client';
 import { getUserFriendlyErrorMessage } from '@/lib/user-friendly-error';
@@ -15,14 +16,6 @@ interface PindropFormProps {
 }
 
 const MAX_PHOTOS = 5;
-
-const MAPS_LIBRARIES: ('places')[] = ['places'];
-
-const mapContainerStyle = {
-  width: '100%',
-  height: '300px',
-  borderRadius: '0.5rem',
-};
 
 interface UploadedPhoto {
   url: string;
@@ -41,55 +34,29 @@ export function PindropForm({ sessionId, token, initialPhone = '', initialName =
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mapType, setMapType] = useState<'roadmap' | 'satellite'>('roadmap');
   const [geolocating, setGeolocating] = useState(false);
   // Prompts the browser for location on mount and defaults the map there.
   const { location: userLocation, hasUserLocation } = useUserLocation();
-  const mapRef = useRef<google.maps.Map | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '';
-  const { isLoaded } = useJsApiLoader({
-    googleMapsApiKey: apiKey,
-    libraries: MAPS_LIBRARIES,
-  });
-  const mapAvailable = apiKey && isLoaded;
 
+  // Only the newest pin's address may be shown.
+  const geocodeSeq = useRef(0);
   const reverseGeocode = useCallback(async (lat: number, lng: number) => {
+    const seq = ++geocodeSeq.current;
+    setAddress(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
     try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
-        { headers: { 'User-Agent': 'WildTrack360/1.0 (wildlife management app)' } }
-      );
-      const data = await response.json();
-      if (data.display_name) {
-        setAddress(data.display_name);
-      }
+      const r = await lookupAddress(lat, lng);
+      if (seq === geocodeSeq.current && r) setAddress(r.formatted);
     } catch {
-      setAddress(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+      /* the coordinates shown above stand */
     }
   }, []);
 
-  const handleMapClick = useCallback(
-    (event: google.maps.MapMouseEvent) => {
-      if (event.latLng) {
-        const lat = event.latLng.lat();
-        const lng = event.latLng.lng();
-        setMarkerPosition({ lat, lng });
-        reverseGeocode(lat, lng);
-      }
-    },
-    [reverseGeocode]
-  );
-
-  const handleMarkerDragEnd = useCallback(
-    (event: google.maps.MapMouseEvent) => {
-      if (event.latLng) {
-        const lat = event.latLng.lat();
-        const lng = event.latLng.lng();
-        setMarkerPosition({ lat, lng });
-        reverseGeocode(lat, lng);
-      }
+  const placePin = useCallback(
+    (lat: number, lng: number) => {
+      setMarkerPosition({ lat, lng });
+      reverseGeocode(lat, lng);
     },
     [reverseGeocode]
   );
@@ -101,10 +68,7 @@ export function PindropForm({ sessionId, token, initialPhone = '', initialName =
         (position) => {
           const lat = position.coords.latitude;
           const lng = position.coords.longitude;
-          setMarkerPosition({ lat, lng });
-          reverseGeocode(lat, lng);
-          mapRef.current?.panTo({ lat, lng });
-          mapRef.current?.setZoom(15);
+          placePin(lat, lng);
           setGeolocating(false);
         },
         () => {
@@ -289,100 +253,26 @@ export function PindropForm({ sessionId, token, initialPhone = '', initialName =
           </button>
         </div>
 
-        {mapAvailable ? (
-          <div className="relative">
-            <GoogleMap
-              mapContainerStyle={mapContainerStyle}
-              center={markerPosition || userLocation}
-              zoom={markerPosition ? 15 : hasUserLocation ? 13 : 5}
-              onClick={handleMapClick}
-              onLoad={(map) => { mapRef.current = map; }}
-              options={{
-                disableDefaultUI: false,
-                zoomControl: true,
-                streetViewControl: false,
-                mapTypeControl: false,
-                fullscreenControl: false,
-                mapTypeId: mapType,
-              }}
-            >
-              {markerPosition && (
-                <Marker
-                  position={markerPosition}
-                  draggable
-                  onDragEnd={handleMarkerDragEnd}
-                  title="Animal Location"
-                />
-              )}
-            </GoogleMap>
-            <div className="absolute top-2 right-2 z-10">
-              <button
-                type="button"
-                onClick={() => setMapType(mapType === 'roadmap' ? 'satellite' : 'roadmap')}
-                className="inline-flex items-center gap-1 rounded-md bg-background shadow px-2 py-1 text-xs font-medium text-foreground"
-              >
-                {mapType === 'roadmap' ? (
-                  <><Satellite className="h-3.5 w-3.5" /> Satellite</>
-                ) : (
-                  <><Map className="h-3.5 w-3.5" /> Street</>
-                )}
-              </button>
-            </div>
-          </div>
-        ) : apiKey && !isLoaded ? (
-          <div className="w-full h-[300px] rounded-lg bg-muted flex items-center justify-center">
-            <Loader2 className="animate-spin h-8 w-8 text-muted-foreground" />
-          </div>
-        ) : (
-          <div className="rounded-lg border border-dashed border-border p-4 space-y-3">
-            <p className="text-sm text-muted-foreground">Use &quot;My Location&quot; above, or enter coordinates manually:</p>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="lat" className="block text-xs text-muted-foreground mb-1">Latitude</label>
-                <input
-                  id="lat"
-                  type="number"
-                  step="any"
-                  placeholder="-33.8688"
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                  value={markerPosition?.lat ?? ''}
-                  onChange={(e) => {
-                    const lat = parseFloat(e.target.value);
-                    if (!isNaN(lat)) {
-                      const lng = markerPosition?.lng ?? userLocation.lng;
-                      setMarkerPosition({ lat, lng });
-                      reverseGeocode(lat, lng);
-                    }
-                  }}
-                />
-              </div>
-              <div>
-                <label htmlFor="lng" className="block text-xs text-muted-foreground mb-1">Longitude</label>
-                <input
-                  id="lng"
-                  type="number"
-                  step="any"
-                  placeholder="151.2093"
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
-                  value={markerPosition?.lng ?? ''}
-                  onChange={(e) => {
-                    const lng = parseFloat(e.target.value);
-                    if (!isNaN(lng)) {
-                      const lat = markerPosition?.lat ?? userLocation.lat;
-                      setMarkerPosition({ lat, lng });
-                      reverseGeocode(lat, lng);
-                    }
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        )}
+        <OsmMap
+          center={markerPosition || userLocation}
+          zoom={markerPosition ? 15 : hasUserLocation ? 13 : 5}
+          height="300px"
+          onClick={placePin}
+          ariaLabel="Map: tap where the animal is"
+          markers={markerPosition ? [{
+            id: 'pin',
+            lat: markerPosition.lat,
+            lng: markerPosition.lng,
+            draggable: true,
+            title: 'Animal location',
+            onDragEnd: placePin,
+          }] : []}
+        />
 
         {address && (
           <p className="text-xs text-muted-foreground truncate">{address}</p>
         )}
-        {!markerPosition && mapAvailable && (
+        {!markerPosition && (
           <p className="text-xs text-muted-foreground">Tap the map or use &quot;My Location&quot; to place a pin.</p>
         )}
       </div>

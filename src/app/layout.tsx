@@ -6,7 +6,6 @@ import { auth } from '@/lib/clerk-server';
 import { headers } from 'next/headers';
 import { Toaster } from 'sonner';
 import { Toaster as LegacyToaster } from '@/components/ui/toaster';
-import { GoogleMapsProvider } from '@/components/google-maps-provider';
 import { CommandPalette, type CommandItem } from '@/components/command-palette';
 import { WallyAssistant } from '@/components/wally-assistant';
 import { WorkspaceShell } from '@/components/workspace-shell';
@@ -313,15 +312,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           />
         </head>
         <body className="font-body antialiased min-h-screen">
-          <GoogleMapsProvider>
-            <WorkspaceShell
-              role={workspaceRole}
-              customFormsEnabled={customFormsEnabled}
-              communityEnabled={communityEnabled}
-            >
-              {children}
-            </WorkspaceShell>
-          </GoogleMapsProvider>
+          <WorkspaceShell
+            role={workspaceRole}
+            customFormsEnabled={customFormsEnabled}
+            communityEnabled={communityEnabled}
+          >
+            {children}
+          </WorkspaceShell>
           <CommandPalette items={visibleCommandItems} />
           <WallyAssistant />
           <Toaster closeButton richColors position="top-right" />

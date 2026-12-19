@@ -17,8 +17,8 @@ import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { useOrganization } from '@/lib/clerk-client';
 import { useToast } from "@/hooks/use-toast";
-import { useGoogleMaps } from '@/components/google-maps-provider';
-import { GoogleMap, Marker, useJsApiLoader } from '@react-google-maps/api';
+import { OsmMap } from '@/components/osm/osm-map';
+import { AddressAutocomplete, type AddressDetails } from '@/components/address-autocomplete';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
@@ -75,7 +75,6 @@ function isValidAuMobile(phone: string): boolean {
   return /^(\+?61|0)4\d{8}$/.test(stripped);
 }
 
-const MAPS_LIBRARIES: ('places')[] = ['places'];
 
 export default function NewCallLogPage() {
   const router = useRouter();
@@ -107,11 +106,6 @@ export default function NewCallLogPage() {
   const [notes, setNotes] = useState('');
   const [speciesList, setSpeciesList] = useState<string[]>([]);
   const [speciesOpen, setSpeciesOpen] = useState(false);
-  const [addressSuggestions, setAddressSuggestions] = useState<google.maps.places.AutocompletePrediction[]>([]);
-  const [addressOpen, setAddressOpen] = useState(false);
-  const autocompleteService = useRef<google.maps.places.AutocompleteService | null>(null);
-  const placesService = useRef<google.maps.places.PlacesService | null>(null);
-  const placesDiv = useRef<HTMLDivElement | null>(null);
 
   // SMS plan state
   const [smsPlan, setSmsPlan] = useState<{ enabled: boolean; tier: string } | null>(null);
@@ -210,57 +204,11 @@ export default function NewCallLogPage() {
     }
   }, [pindropSession, pendingNavHref, abandonPindrop, router]);
 
-  const { isLoaded: mapsLoaded } = useGoogleMaps();
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '';
-  const { isLoaded: mapReady } = useJsApiLoader({
-    googleMapsApiKey: apiKey,
-    libraries: MAPS_LIBRARIES,
-  });
-
-  useEffect(() => {
-    if (mapsLoaded && !autocompleteService.current) {
-      autocompleteService.current = new google.maps.places.AutocompleteService();
-      if (placesDiv.current) {
-        placesService.current = new google.maps.places.PlacesService(placesDiv.current);
-      }
-    }
-  }, [mapsLoaded]);
-
-  const searchAddress = useCallback((input: string) => {
-    if (!autocompleteService.current || input.length < 3) {
-      setAddressSuggestions([]);
-      return;
-    }
-    autocompleteService.current.getPlacePredictions(
-      { input, componentRestrictions: { country: 'au' }, types: ['address'] },
-      (predictions) => {
-        setAddressSuggestions(predictions || []);
-      }
-    );
-  }, []);
-
-  const selectAddress = useCallback((placeId: string) => {
-    if (!placesService.current) return;
-    placesService.current.getDetails(
-      { placeId, fields: ['address_components', 'formatted_address', 'geometry'] },
-      (place) => {
-        if (!place) return;
-        setLocation(place.formatted_address || '');
-        const components = place.address_components || [];
-        const suburbComp = components.find(c => c.types.includes('locality'));
-        const postcodeComp = components.find(c => c.types.includes('postal_code'));
-        if (suburbComp) setSuburb(suburbComp.long_name);
-        if (postcodeComp) setPostcode(postcodeComp.long_name);
-        if (place.geometry?.location) {
-          setLocationCoords({
-            lat: place.geometry.location.lat(),
-            lng: place.geometry.location.lng(),
-          });
-        }
-        setAddressOpen(false);
-        setAddressSuggestions([]);
-      }
-    );
+  const selectAddress = useCallback((details: AddressDetails) => {
+    setLocation(details.formattedAddress);
+    if (details.suburb) setSuburb(details.suburb);
+    if (details.postcode) setPostcode(details.postcode);
+    if (details.coordinates) setLocationCoords(details.coordinates);
   }, []);
 
   useEffect(() => {
@@ -605,16 +553,15 @@ export default function NewCallLogPage() {
                   )}
                 </div>
 
-                {pindropSession.lat != null && pindropSession.lng != null && apiKey && mapReady && (
+                {pindropSession.lat != null && pindropSession.lng != null && (
                   <div className="rounded-lg overflow-hidden border">
-                    <GoogleMap
-                      mapContainerStyle={{ width: '100%', height: '180px' }}
+                    <OsmMap
                       center={{ lat: pindropSession.lat, lng: pindropSession.lng }}
                       zoom={15}
-                      options={{ disableDefaultUI: true, zoomControl: true, draggable: true }}
-                    >
-                      <Marker position={{ lat: pindropSession.lat, lng: pindropSession.lng }} />
-                    </GoogleMap>
+                      height="180px"
+                      markers={[{ id: 'pindrop', lat: pindropSession.lat, lng: pindropSession.lng, title: 'Caller\'s pin' }]}
+                      ariaLabel="Where the caller dropped their pin"
+                    />
                   </div>
                 )}
 
@@ -917,53 +864,15 @@ export default function NewCallLogPage() {
               <CardDescription>Where the animal was reported</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <div ref={placesDiv} className="hidden" />
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-2 md:col-span-3">
                   <Label>Address / Location Description</Label>
-                  <Popover open={addressOpen} onOpenChange={setAddressOpen}>
-                    <PopoverTrigger asChild>
-                      <div>
-                        <Input
-                          value={location}
-                          onChange={(e) => {
-                            setLocation(e.target.value);
-                            searchAddress(e.target.value);
-                            setAddressOpen(e.target.value.length >= 3);
-                          }}
-                          onFocus={() => {
-                            if (addressSuggestions.length > 0) setAddressOpen(true);
-                          }}
-                          placeholder="Start typing an address..."
-                          autoComplete="nope"
-                          name="call-log-location-search"
-                        />
-                      </div>
-                    </PopoverTrigger>
-                    {addressSuggestions.length > 0 && (
-                      <PopoverContent
-                        className="w-[var(--radix-popover-trigger-width)] p-0"
-                        align="start"
-                        onOpenAutoFocus={(e) => e.preventDefault()}
-                      >
-                        <div className="max-h-60 overflow-y-auto">
-                          {addressSuggestions.map((prediction) => (
-                            <button
-                              key={prediction.place_id}
-                              type="button"
-                              className="w-full px-3 py-2 text-sm text-left hover:bg-accent transition-colors border-b last:border-b-0"
-                              onClick={() => selectAddress(prediction.place_id)}
-                            >
-                              {prediction.description}
-                            </button>
-                          ))}
-                        </div>
-                        <div className="px-3 py-1 text-[10px] text-muted-foreground text-right border-t">
-                          Powered by Google
-                        </div>
-                      </PopoverContent>
-                    )}
-                  </Popover>
+                  <AddressAutocomplete
+                    value={location}
+                    onChange={setLocation}
+                    onSelect={selectAddress}
+                    placeholder="Type an address, then press Find"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label>Suburb</Label>

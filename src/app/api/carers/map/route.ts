@@ -4,6 +4,33 @@ import { getEnrichedCarers } from '@/lib/carer-helpers'
 import { prisma } from '@/lib/prisma'
 import { route } from '@/lib/openapi/route'
 import { carerMapContract } from '../openapi'
+import { searchAddress, NOMINATIM_USER_AGENT } from '@/lib/geocode'
+
+// Carer addresses rarely change, so remember each lookup. OpenStreetMap's free
+// address service allows at most 1 request a second, so new lookups are spaced out.
+const geocodeMemo = new Map<string, { lat: number; lng: number } | null>()
+let lastLookupAt = 0
+
+async function geocodeCached(address: string): Promise<{ lat: number; lng: number } | null> {
+  const key = address.trim().toLowerCase()
+  if (geocodeMemo.has(key)) return geocodeMemo.get(key)!
+  const wait = lastLookupAt + 1100 - Date.now()
+  if (wait > 0) await new Promise(r => setTimeout(r, wait))
+  lastLookupAt = Date.now()
+  try {
+    const [hit] = await searchAddress(address, {
+      limit: 1,
+      headers: { 'User-Agent': NOMINATIM_USER_AGENT },
+      // Shared cache across server instances for 30 days.
+      init: { next: { revalidate: 60 * 60 * 24 * 30 } } as RequestInit,
+    })
+    const point = hit ? { lat: hit.lat, lng: hit.lng } : null
+    geocodeMemo.set(key, point)
+    return point
+  } catch {
+    return null // try again next time
+  }
+}
 
 export type { CarerMapEntry } from '../openapi'
 
@@ -21,23 +48,16 @@ export const GET = route(carerMapContract, async () => {
     })
     const countMap = new Map(animalCounts.map(a => [a.carerId!, a._count._all]))
     const carersWithAddress = carers.filter(c => c.suburb || c.postcode || c.streetAddress)
-    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY
     const results = []
 
     for (const carer of carersWithAddress) {
       const address = [carer.streetAddress, carer.suburb, carer.state, carer.postcode].filter(Boolean).join(', ') + ', Australia'
-      try {
-        const geocodeUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${apiKey}`
-        const res = await fetch(geocodeUrl)
-        const data = await res.json()
-        if (data.status === 'OK' && data.results?.[0]) {
-          const { lat, lng } = data.results[0].geometry.location
-          results.push({ id: carer.id, name: carer.name, phone: carer.phone, email: carer.email,
-            specialties: carer.specialties, suburb: carer.suburb, state: carer.state,
-            postcode: carer.postcode, streetAddress: carer.streetAddress,
-            activeAnimalCount: countMap.get(carer.id) || 0, lat, lng })
-        }
-      } catch { continue }
+      const point = await geocodeCached(address)
+      if (!point) continue
+      results.push({ id: carer.id, name: carer.name, phone: carer.phone, email: carer.email,
+        specialties: carer.specialties, suburb: carer.suburb, state: carer.state,
+        postcode: carer.postcode, streetAddress: carer.streetAddress,
+        activeAnimalCount: countMap.get(carer.id) || 0, lat: point.lat, lng: point.lng })
     }
 
     return { data: results }
