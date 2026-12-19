@@ -70,3 +70,14 @@ describe('release checklist API: sign-off values', () => {
     expect(getJurisdictionComplianceConfig('VIC').vetRequirements.clearance?.roles).toEqual([...CLEARANCE_ROLES]);
   });
 });
+
+describe('distanceMetres', () => {
+  it('is zero for the same spot and about 111 m for 0.001 degrees of latitude', async () => {
+    const { distanceMetres } = await import('./release-clearance');
+    const a = { lat: -37.2486, lng: 144.4681 };
+    expect(distanceMetres(a, a)).toBe(0);
+    const d = distanceMetres(a, { lat: -37.2496, lng: 144.4681 });
+    expect(d).toBeGreaterThan(105);
+    expect(d).toBeLessThan(117);
+  });
+});

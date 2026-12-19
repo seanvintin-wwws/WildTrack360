@@ -14,7 +14,7 @@ import Link from "next/link";
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/clerk-server';
 import { redirect } from 'next/navigation';
-import { getCurrentJurisdiction } from '@/lib/config';
+import { getServerJurisdiction } from '@/lib/server-config';
 
 export default async function ReleaseChecklistDetailPage({ 
   params 
@@ -42,7 +42,7 @@ export default async function ReleaseChecklistDetailPage({
     redirect('/compliance/release-checklist');
   }
 
-  const jurisdiction = getCurrentJurisdiction();
+  const jurisdiction = await getServerJurisdiction(orgId);
 
   // Helper function to safely access JSON fields
   const getJsonValue = (value: any, key: string) => {
