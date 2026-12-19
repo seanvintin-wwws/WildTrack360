@@ -121,6 +121,7 @@ export default async function ReleaseChecklistDetailPage({
                       </Badge>
                     </TableCell>
                   </TableRow>
+                  {jurisdiction !== 'VIC' && (
                   <TableRow>
                     <TableCell className="font-medium">Distance Check</TableCell>
                     <TableCell>
@@ -129,6 +130,7 @@ export default async function ReleaseChecklistDetailPage({
                       </Badge>
                     </TableCell>
                   </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </CardContent>
@@ -157,22 +159,32 @@ export default async function ReleaseChecklistDetailPage({
           {checklist.vetSignOff && (
             <Card>
               <CardHeader>
-                <CardTitle>Veterinary Sign-off</CardTitle>
+                <CardTitle>
+                  {getJsonValue(checklist.vetSignOff, 'clearedBy') ? 'Health clearance before release' : 'Veterinary Sign-off'}
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
+                  {getJsonValue(checklist.vetSignOff, 'clearedBy') && (
+                    <div className="flex justify-between">
+                      <span className="font-medium">Cleared by:</span>
+                      <span>{getJsonValue(checklist.vetSignOff, 'clearedBy')}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between">
-                    <span className="font-medium">Veterinarian:</span>
+                    <span className="font-medium">{getJsonValue(checklist.vetSignOff, 'clearedBy') ? 'Name:' : 'Veterinarian:'}</span>
                     <span>{getJsonValue(checklist.vetSignOff, 'name')}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="font-medium">Date:</span>
                     <span>{getJsonValue(checklist.vetSignOff, 'date')}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="font-medium">License:</span>
-                    <span>{getJsonValue(checklist.vetSignOff, 'license')}</span>
-                  </div>
+                  {getJsonValue(checklist.vetSignOff, 'license') && (
+                    <div className="flex justify-between">
+                      <span className="font-medium">License:</span>
+                      <span>{getJsonValue(checklist.vetSignOff, 'license')}</span>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -222,6 +234,7 @@ export default async function ReleaseChecklistDetailPage({
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-3">
+                {jurisdiction !== 'VIC' && (
                 <div className="flex items-center justify-between">
                   <span className="text-sm">Distance Check</span>
                   {checklist.within10km ? (
@@ -230,8 +243,9 @@ export default async function ReleaseChecklistDetailPage({
                     <AlertTriangle className="h-4 w-4 text-orange-600" />
                   )}
                 </div>
+                )}
                 <div className="flex items-center justify-between">
-                  <span className="text-sm">Vet Sign-off</span>
+                  <span className="text-sm">{getJsonValue(checklist.vetSignOff, 'clearedBy') ? 'Health clearance' : 'Vet Sign-off'}</span>
                   <CheckCircle className="h-4 w-4 text-green-600" />
                 </div>
                 <div className="flex items-center justify-between">

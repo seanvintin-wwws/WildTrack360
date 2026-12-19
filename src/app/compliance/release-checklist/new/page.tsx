@@ -12,12 +12,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Save, MapPin, Calendar, CheckCircle } from "lucide-react";
 import Link from "next/link";
-import { useOrganization } from '@/lib/clerk-client';
+import { useOrganization, useUser } from '@/lib/clerk-client';
 import { getCurrentJurisdiction } from '@/lib/config';
 import { getJurisdictionComplianceConfig, isFormRequired } from '@/lib/compliance-rules';
 import { LocationPicker } from '@/components/location-picker';
 import LocationMap from '@/components/location-map';
 import { toast } from '@/lib/toast';
+
+/** Today's date as yyyy-mm-dd in the browser's own time zone (not UTC). */
+function todayLocal(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
 function NewReleaseChecklistForm() {
   const router = useRouter();
@@ -25,6 +32,8 @@ function NewReleaseChecklistForm() {
   const jurisdiction = getCurrentJurisdiction();
   const complianceConfig = getJurisdictionComplianceConfig(jurisdiction);
   const { organization } = useOrganization();
+  const { user } = useUser();
+  const clearance = complianceConfig.vetRequirements.clearance;
   const [animals, setAnimals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -51,11 +60,28 @@ function NewReleaseChecklistForm() {
     name: string;
     signature: string;
     date: string;
+    clearedBy?: string;
   }>({
     name: '',
     signature: '',
-    date: ''
+    date: '',
+    clearedBy: undefined,
   });
+
+  // Fill in the clearance defaults once they're known. The jurisdiction (and so
+  // `clearance`) and the logged-in user both load after the first render, so the
+  // initial state can't rely on them. Never overwrite anything already entered.
+  const defaultRole = clearance?.roles[0];
+  useEffect(() => {
+    if (!defaultRole) return;
+    const fullName = user ? user.fullName || [user.firstName, user.lastName].filter(Boolean).join(' ') : '';
+    setVetSignOff(prev => ({
+      ...prev,
+      clearedBy: prev.clearedBy || defaultRole,
+      date: prev.date || todayLocal(),
+      name: prev.name || fullName,
+    }));
+  }, [defaultRole, user]);
   const [notes, setNotes] = useState<string>('');
 
   // Validation errors
@@ -68,6 +94,7 @@ function NewReleaseChecklistForm() {
       name?: string;
       signature?: string;
       date?: string;
+      clearedBy?: string;
     };
   }>({});
 
@@ -101,7 +128,8 @@ function NewReleaseChecklistForm() {
     loadAnimals();
   }, [organization, urlAnimalId]);
 
-  const fitnessOptions = [
+  const fitnessCriteria = complianceConfig.fitnessCriteria;
+  const fitnessOptions = fitnessCriteria?.items ?? [
     'Good body condition',
     'Normal behavior',
     'Adequate weight',
@@ -112,12 +140,95 @@ function NewReleaseChecklistForm() {
     'Appropriate fear response'
   ];
 
+  const allFitnessTicked = fitnessOptions.every(o => fitnessIndicators.includes(o));
+  const toggleAllFitness = () => setFitnessIndicators(allFitnessTicked ? [] : [...fitnessOptions]);
+
   const handleFitnessToggle = (indicator: string) => {
     setFitnessIndicators(prev => 
       prev.includes(indicator) 
         ? prev.filter(i => i !== indicator)
         : [...prev, indicator]
     );
+  };
+
+  // VIC: default the release location to where the animal was found (DEECA
+  // Condition 21: release where found if suitable). Only the animal's SAVED map
+  // coordinates are used automatically. If none were saved, the carer can press
+  // "Use where it was found" to look up the rescue address on the map (the
+  // address is only sent to the map service when they press it).
+  const isVic = jurisdiction === 'VIC';
+  const selectedAnimal = animals.find(a => a.id === selectedAnimalId);
+  const [releaseLocationIsAuto, setReleaseLocationIsAuto] = useState(false);
+  const [pickerKey, setPickerKey] = useState(0);
+  const [lookingUpFound, setLookingUpFound] = useState(false);
+  const [foundLookupFailed, setFoundLookupFailed] = useState(false);
+  // VIC: whether the animal was released where it was found (DEECA fate 80 or 81).
+  const [releasedWhereFound, setReleasedWhereFound] = useState<'yes' | 'no'>('yes');
+
+  const rescueText = (a: any) =>
+    a?.rescueLocation || [a?.rescueAddress, a?.rescueSuburb, a?.rescuePostcode].filter(Boolean).join(', ');
+  const foundLocationFor = (a: any, lat: number, lng: number) => ({
+    lat,
+    lng,
+    address: rescueText(a) || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+    streetAddress: a?.rescueAddress || undefined,
+    suburb: a?.rescueSuburb || undefined,
+    postcode: a?.rescuePostcode || undefined,
+  });
+  const savedFoundCoords = (a: any): { lat: number; lng: number } | null => {
+    const c = a?.rescueCoordinates;
+    return c && Number.isFinite(c.lat) && Number.isFinite(c.lng) ? { lat: c.lat, lng: c.lng } : null;
+  };
+
+  useEffect(() => {
+    setFoundLookupFailed(false);
+    if (!isVic || !selectedAnimal) return;
+    // Keep a location the carer chose; replace one we filled in automatically.
+    if (releaseLocation && !releaseLocationIsAuto) return;
+    const c = savedFoundCoords(selectedAnimal);
+    if (c) {
+      setReleaseLocation(foundLocationFor(selectedAnimal, c.lat, c.lng));
+      setReleaseLocationIsAuto(true);
+    } else if (releaseLocationIsAuto) {
+      setReleaseLocation(null);
+      setReleaseLocationIsAuto(false);
+    }
+    setPickerKey(k => k + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isVic, selectedAnimal?.id]);
+
+  const useFoundLocation = async () => {
+    if (!selectedAnimal) return;
+    setFoundLookupFailed(false);
+    const c = savedFoundCoords(selectedAnimal);
+    let loc = c ? foundLocationFor(selectedAnimal, c.lat, c.lng) : null;
+    if (!loc && rescueText(selectedAnimal)) {
+      setLookingUpFound(true);
+      try {
+        const r = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=au&q=${encodeURIComponent(rescueText(selectedAnimal))}`
+        );
+        const hits = await r.json();
+        if (hits?.[0]) loc = foundLocationFor(selectedAnimal, parseFloat(hits[0].lat), parseFloat(hits[0].lon));
+      } catch {
+        /* handled below */
+      } finally {
+        setLookingUpFound(false);
+      }
+    }
+    if (!loc) {
+      setFoundLookupFailed(true);
+      return;
+    }
+    setReleaseLocation(loc);
+    setReleaseLocationIsAuto(true);
+    setReleasedWhereFound('yes');
+    setPickerKey(k => k + 1);
+  };
+
+  const onPickLocation = (loc: typeof releaseLocation) => {
+    setReleaseLocation(loc);
+    setReleaseLocationIsAuto(false);
   };
 
   const validateForm = () => {
@@ -139,7 +250,17 @@ function NewReleaseChecklistForm() {
       newErrors.fitnessIndicators = 'At least one fitness indicator must be selected';
     }
 
-    if (complianceConfig.vetRequirements.signOffRequired) {
+    if (clearance) {
+      if (!vetSignOff.clearedBy) {
+        newErrors.vetSignOff = { ...newErrors.vetSignOff, clearedBy: 'Choose who cleared the animal' };
+      }
+      if (!vetSignOff.name.trim()) {
+        newErrors.vetSignOff = { ...newErrors.vetSignOff, name: 'Name is required' };
+      }
+      if (!vetSignOff.date) {
+        newErrors.vetSignOff = { ...newErrors.vetSignOff, date: 'Date is required' };
+      }
+    } else if (complianceConfig.vetRequirements.signOffRequired) {
       if (!vetSignOff.name) {
         newErrors.vetSignOff = { ...newErrors.vetSignOff, name: 'Veterinarian name is required' };
       }
@@ -170,7 +291,11 @@ function NewReleaseChecklistForm() {
         within10km,
         fitnessIndicators,
         releaseType: releaseType.toUpperCase(),
-        vetSignOff: complianceConfig.vetRequirements.signOffRequired ? vetSignOff : null,
+        vetSignOff: clearance
+          ? { clearedBy: vetSignOff.clearedBy, name: vetSignOff.name.trim(), date: vetSignOff.date }
+          : complianceConfig.vetRequirements.signOffRequired
+            ? vetSignOff
+            : null,
         notes,
       };
       const response = await fetch('/api/release-checklists', {
@@ -183,7 +308,7 @@ function NewReleaseChecklistForm() {
         // If we came from an animal detail page, complete the release process
         if (urlAnimalId) {
           // Update animal status to RELEASED and save release details including structured address
-          await fetch(`/api/animals/${urlAnimalId}`, {
+          const animalResponse = await fetch(`/api/animals/${urlAnimalId}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -196,11 +321,21 @@ function NewReleaseChecklistForm() {
               releaseSuburb: releaseLocation!.suburb || '',
               releasePostcode: releaseLocation!.postcode || '',
               releaseNotes: notes || 'Released after completing checklist',
-              outcome: 'Successfully released',
+              ...(isVic
+                ? releasedWhereFound === 'yes'
+                  ? { outcome: 'Released alive at location found', vicFateCode: '80' }
+                  : { outcome: 'Released alive, not at location found', vicFateCode: '81' }
+                : { outcome: 'Successfully released' }),
               outcomeDate: new Date(releaseDate)
             }),
           });
-          
+          if (!animalResponse.ok) {
+            toast.error(
+              "The checklist was saved, but the animal's release wasn't recorded. Open the animal and mark it as released, or try again."
+            );
+            return;
+          }
+
           // Create a release record to track in the timeline
           await fetch('/api/records', {
             method: 'POST',
@@ -230,8 +365,6 @@ function NewReleaseChecklistForm() {
       setSaving(false);
     }
   };
-
-  const selectedAnimal = animals.find(animal => animal.id === selectedAnimalId);
 
   if (loading) {
     return (
@@ -283,7 +416,7 @@ function NewReleaseChecklistForm() {
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="animal">Animal *</Label>
-              <Select value={selectedAnimalId} onValueChange={setSelectedAnimalId}>
+              <Select value={selectedAnimalId} onValueChange={setSelectedAnimalId} disabled={!!urlAnimalId}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select an animal" />
                 </SelectTrigger>
@@ -341,8 +474,30 @@ function NewReleaseChecklistForm() {
 
             <div className="space-y-2">
               <Label>Release Location *</Label>
+              {isVic && selectedAnimal && (
+                <div className="space-y-2">
+                  {releaseLocationIsAuto ? (
+                    <p className="text-sm text-muted-foreground">
+                      Set to where the animal was found. Move the pin if you release it somewhere else.
+                    </p>
+                  ) : (
+                    (savedFoundCoords(selectedAnimal) || rescueText(selectedAnimal)) && (
+                      <Button type="button" variant="outline" onClick={useFoundLocation} disabled={lookingUpFound}>
+                        <MapPin className="mr-2 h-4 w-4" />
+                        {lookingUpFound ? 'Finding it on the map…' : 'Use where it was found'}
+                      </Button>
+                    )
+                  )}
+                  {foundLookupFailed && (
+                    <p className="text-sm text-amber-700">
+                      Couldn&apos;t find the rescue address on the map. Please pick the release spot on the map.
+                    </p>
+                  )}
+                </div>
+              )}
               <LocationPicker
-                onLocationChange={setReleaseLocation}
+                key={pickerKey}
+                onLocationChange={onPickLocation}
                 initialLocation={releaseLocation || undefined}
               />
               {errors.releaseLocation && (
@@ -364,7 +519,31 @@ function NewReleaseChecklistForm() {
               </Select>
             </div>
 
-            {complianceConfig.distanceRequirements.enforced && (
+            {isVic && (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Released where it was found? *</legend>
+                <div className="flex gap-3">
+                  {(['yes', 'no'] as const).map((v) => (
+                    <label key={v} className="flex items-center gap-2 rounded-md border px-4 py-2 text-base cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                      <input
+                        type="radio"
+                        name="releasedWhereFound"
+                        value={v}
+                        checked={releasedWhereFound === v}
+                        onChange={() => setReleasedWhereFound(v)}
+                        className="h-5 w-5 accent-primary"
+                      />
+                      {v === 'yes' ? 'Yes' : 'No, somewhere else'}
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  DEECA fate code {releasedWhereFound === 'yes' ? '80 (released alive at location found)' : '81 (released alive, not at location found)'}.
+                </p>
+              </fieldset>
+            )}
+
+            {!isVic && complianceConfig.distanceRequirements.enforced && (
               <div className="flex items-center space-x-2">
                 <Checkbox
                   id="within10km"
@@ -405,12 +584,20 @@ function NewReleaseChecklistForm() {
         {/* Fitness Assessment */}
         <Card>
           <CardHeader>
-            <CardTitle>Fitness Assessment</CardTitle>
+            <CardTitle>{fitnessCriteria ? 'Ready for release' : 'Fitness Assessment'}</CardTitle>
             <CardDescription>
-              Check all fitness indicators that apply
+              {fitnessCriteria
+                ? `DEECA says wildlife is ready for release when it meets these (${fitnessCriteria.source}). Tick those that apply.`
+                : 'Check all fitness indicators that apply'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            <div className="flex items-center space-x-2 rounded-md border bg-muted/40 p-3">
+              <Checkbox id="fitness-all" checked={allFitnessTicked} onCheckedChange={toggleAllFitness} />
+              <Label htmlFor="fitness-all" className="text-base font-medium">
+                Tick all
+              </Label>
+            </div>
             {fitnessOptions.map(option => (
               <div key={option} className="flex items-center space-x-2">
                 <Checkbox
@@ -427,57 +614,112 @@ function NewReleaseChecklistForm() {
           </CardContent>
         </Card>
 
-        {/* Veterinary Sign-off (always visible; optional unless required by jurisdiction) */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Veterinary Sign-off</CardTitle>
-            <CardDescription>
-              {complianceConfig.vetRequirements.signOffRequired
-                ? `Required for ${jurisdiction} releases`
-                : `Optional for ${jurisdiction} releases`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="vetName">Veterinarian Name{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
-              <Input
-                id="vetName"
-                placeholder="Enter veterinarian name"
-                value={vetSignOff.name}
-                onChange={(e) => setVetSignOff(prev => ({ ...prev, name: e.target.value }))}
-              />
-              {errors.vetSignOff?.name && (
-                <p className="text-sm text-red-600">{errors.vetSignOff.name}</p>
-              )}
-            </div>
+        {clearance ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{clearance.title}</CardTitle>
+              <CardDescription>{clearance.description}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Cleared by *</legend>
+                {clearance.roles.map((role) => (
+                  <label key={role} className="flex items-center gap-3 rounded-md border p-3 text-base cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                    <input
+                      type="radio"
+                      name="clearedBy"
+                      value={role}
+                      checked={vetSignOff.clearedBy === role}
+                      onChange={() => setVetSignOff(prev => ({ ...prev, clearedBy: role }))}
+                      className="h-5 w-5 accent-primary"
+                    />
+                    {role}
+                  </label>
+                ))}
+                {errors.vetSignOff?.clearedBy && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.clearedBy}</p>
+                )}
+              </fieldset>
 
-            <div className="space-y-2">
-              <Label htmlFor="vetSignature">Signature{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
-              <Input
-                id="vetSignature"
-                placeholder="Enter signature or initials"
-                value={vetSignOff.signature}
-                onChange={(e) => setVetSignOff(prev => ({ ...prev, signature: e.target.value }))}
-              />
-              {errors.vetSignOff?.signature && (
-                <p className="text-sm text-red-600">{errors.vetSignOff.signature}</p>
-              )}
-            </div>
+              <div className="space-y-2">
+                <Label htmlFor="clearanceName">Name of the person who cleared it *</Label>
+                <Input
+                  id="clearanceName"
+                  value={vetSignOff.name}
+                  onChange={(e) => setVetSignOff(prev => ({ ...prev, name: e.target.value }))}
+                />
+                {errors.vetSignOff?.name && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.name}</p>
+                )}
+              </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="vetDate">Date{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
-              <Input
-                id="vetDate"
-                type="date"
-                value={vetSignOff.date}
-                onChange={(e) => setVetSignOff(prev => ({ ...prev, date: e.target.value }))}
-              />
-              {errors.vetSignOff?.date && (
-                <p className="text-sm text-red-600">{errors.vetSignOff.date}</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+              <div className="space-y-2">
+                <Label htmlFor="clearanceDate">Date cleared *</Label>
+                <Input
+                  id="clearanceDate"
+                  type="date"
+                  value={vetSignOff.date}
+                  onChange={(e) => setVetSignOff(prev => ({ ...prev, date: e.target.value }))}
+                />
+                {errors.vetSignOff?.date && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.date}</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          /* Veterinary Sign-off for jurisdictions that require a vet (optional unless required) */
+          <Card>
+            <CardHeader>
+              <CardTitle>Veterinary Sign-off</CardTitle>
+              <CardDescription>
+                {complianceConfig.vetRequirements.signOffRequired
+                  ? `Required for ${jurisdiction} releases`
+                  : `Optional for ${jurisdiction} releases`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="vetName">Veterinarian Name{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
+                <Input
+                  id="vetName"
+                  placeholder="Enter veterinarian name"
+                  value={vetSignOff.name}
+                  onChange={(e) => setVetSignOff(prev => ({ ...prev, name: e.target.value }))}
+                />
+                {errors.vetSignOff?.name && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.name}</p>
+                )}
+              </div>
+  
+              <div className="space-y-2">
+                <Label htmlFor="vetSignature">Signature{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
+                <Input
+                  id="vetSignature"
+                  placeholder="Enter signature or initials"
+                  value={vetSignOff.signature}
+                  onChange={(e) => setVetSignOff(prev => ({ ...prev, signature: e.target.value }))}
+                />
+                {errors.vetSignOff?.signature && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.signature}</p>
+                )}
+              </div>
+  
+              <div className="space-y-2">
+                <Label htmlFor="vetDate">Date{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
+                <Input
+                  id="vetDate"
+                  type="date"
+                  value={vetSignOff.date}
+                  onChange={(e) => setVetSignOff(prev => ({ ...prev, date: e.target.value }))}
+                />
+                {errors.vetSignOff?.date && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.date}</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Notes */}
         <Card className="lg:col-span-2">

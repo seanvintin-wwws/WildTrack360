@@ -34,7 +34,7 @@ const DEFAULT_JURISDICTION_CONFIGS: { [key: string]: JurisdictionConfig } = {
     enabledForms: ['releaseChecklist', 'incidentLog', 'hygieneLog', 'wildlifeRegister'],
     templates: ['VICRegister'],
     enforceReleaseDistance: true,
-    requireVetSignOff: true,
+    requireVetSignOff: false,
     maxRetentionYears: 3,
     codeOfPractice: 'Wildlife Rehabilitator Authorisation Guide (DEECA, June 2023) - Wildlife Act 1975 s.28A',
     codeOfPracticeUrl: 'https://www.vic.gov.au/wildlife-rehabilitator-authorisation-guide',
