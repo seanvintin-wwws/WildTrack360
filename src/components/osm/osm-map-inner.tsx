@@ -8,6 +8,7 @@ import React, { useEffect, useMemo } from 'react';
 import L from 'leaflet';
 import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import type { OsmMapProps, OsmMarker } from './osm-map';
+import { wrapLng } from './wrap-lng';
 
 // OpenStreetMap's own tiles. Free for light use, with this credit shown on the map.
 // Policy: https://operations.osmfoundation.org/policies/tiles/
@@ -23,8 +24,20 @@ const COLOURS: Record<NonNullable<OsmMarker['color']>, string> = {
   grey: '#6b7280',
 };
 
-/** A plain coloured pin (no image files to host), with an optional short label inside. */
+const iconCache = new Map<string, L.DivIcon>();
+
+/** A plain coloured pin (no image files to host), with an optional short label inside.
+ *  Cached, so re-renders don't swap the icon (which can upset an open popup). */
 function pinIcon(color: NonNullable<OsmMarker['color']>, label?: string): L.DivIcon {
+  const key = `${color}|${label ?? ''}`;
+  const cached = iconCache.get(key);
+  if (cached) return cached;
+  const icon = makePinIcon(color, label);
+  iconCache.set(key, icon);
+  return icon;
+}
+
+function makePinIcon(color: NonNullable<OsmMarker['color']>, label?: string): L.DivIcon {
   const fill = COLOURS[color] ?? COLOURS.red;
   const text = label ? `<span style="position:absolute;top:5px;left:0;width:28px;text-align:center;font:600 11px/14px sans-serif;color:#fff">${label
     .replace(/&/g, '&amp;')
@@ -47,7 +60,7 @@ function pinIcon(color: NonNullable<OsmMarker['color']>, label?: string): L.DivI
 function ClickHandler({ onClick }: { onClick?: (lat: number, lng: number) => void }) {
   useMapEvents({
     click(e) {
-      onClick?.(e.latlng.lat, e.latlng.lng);
+      onClick?.(e.latlng.lat, wrapLng(e.latlng.lng));
     },
   });
   return null;
@@ -102,7 +115,8 @@ export default function OsmMapInner({
   );
 
   return (
-    <div className={`${rounded} overflow-hidden ${className ?? ''}`} style={{ height }} role="region" aria-label={ariaLabel}>
+    // `isolate` keeps Leaflet's own layers underneath the app's dialogs and header.
+    <div className={`isolate ${rounded} overflow-hidden ${className ?? ''}`} style={{ height }} role="region" aria-label={ariaLabel}>
       <MapContainer
         center={[center.lat, center.lng]}
         zoom={zoom}
@@ -129,9 +143,10 @@ export default function OsmMapInner({
             eventHandlers={{
               dragend: (e) => {
                 const ll = (e.target as L.Marker).getLatLng();
-                m.onDragEnd?.(ll.lat, ll.lng);
+                m.onDragEnd?.(ll.lat, wrapLng(ll.lng));
               },
               click: () => m.onClick?.(),
+              popupclose: () => m.onPopupClose?.(),
             }}
           >
             {m.tooltip && <Tooltip direction="top">{m.tooltip}</Tooltip>}

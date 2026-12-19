@@ -11,8 +11,19 @@ import { searchAddress, NOMINATIM_USER_AGENT } from '@/lib/geocode'
 const geocodeMemo = new Map<string, { lat: number; lng: number } | null>()
 let lastLookupAt = 0
 
-async function geocodeCached(address: string): Promise<{ lat: number; lng: number } | null> {
+// One lookup at a time for this server, even when several people open the map
+// together: each waits its turn, then checks the memo again before asking.
+let lookupQueue: Promise<unknown> = Promise.resolve()
+
+function geocodeCached(address: string): Promise<{ lat: number; lng: number } | null> {
   const key = address.trim().toLowerCase()
+  if (geocodeMemo.has(key)) return Promise.resolve(geocodeMemo.get(key)!)
+  const run = lookupQueue.then(() => lookupNow(address, key))
+  lookupQueue = run.catch(() => undefined)
+  return run
+}
+
+async function lookupNow(address: string, key: string): Promise<{ lat: number; lng: number } | null> {
   if (geocodeMemo.has(key)) return geocodeMemo.get(key)!
   const wait = lastLookupAt + 1100 - Date.now()
   if (wait > 0) await new Promise(r => setTimeout(r, wait))

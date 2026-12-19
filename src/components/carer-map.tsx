@@ -247,6 +247,8 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
       title: report.species || 'Animal report',
       popup: reportPopup(report),
       onClick: () => setSelectedReport(report),
+      // Closing the info box also removes that report's distance lines.
+      onPopupClose: () => setSelectedReport(current => (current?.id === report.id ? null : current)),
     })),
   ]
 
@@ -262,7 +264,9 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
       }))
     : []
 
-  const MapView = ({ height }: { height: string }) => (
+  // A plain function, not a component, so picking a report doesn't rebuild the
+  // map (which would close the report's info box straight away).
+  const renderMap = (height: string) => (
     <OsmMap
       center={mapCenter}
       zoom={DEFAULT_ZOOM}
@@ -337,8 +341,8 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
         {/* Map */}
         <Card>
           <CardContent className="p-0">
-            <div className="relative h-[500px] sm:h-[600px]">
-              <MapView height="100%" />
+            <div className="relative isolate h-[500px] sm:h-[600px]">
+              {renderMap('100%')}
 
               <div className="absolute top-3 right-3 z-[500] flex gap-1">
                 <Button
@@ -381,8 +385,8 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
               </Badge>
             </DialogTitle>
           </DialogHeader>
-          <div className="relative flex-1 p-4 pt-2">
-            <MapView height="100%" />
+          <div className="relative isolate flex-1 p-4 pt-2">
+            {renderMap('100%')}
           </div>
         </DialogContent>
       </Dialog>

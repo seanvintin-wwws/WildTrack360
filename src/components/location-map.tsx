@@ -122,7 +122,8 @@ const LocationMap: React.FC<LocationMapProps> = ({ rescueLocation, releaseLocati
     ? [{ points: pathCoordinates, color: '#ffffff', weight: 5 }, { points: pathCoordinates, color: '#3b82f6', weight: 3 }]
     : [];
 
-  const MapView = ({ height, rounded }: { height: string; rounded: string }) => (
+  // A plain function, not a component, so re-renders don't rebuild the map.
+  const renderMap = (height: string, rounded: string) => (
     <OsmMap
       center={center}
       zoom={zoom}
@@ -145,8 +146,8 @@ const LocationMap: React.FC<LocationMapProps> = ({ rescueLocation, releaseLocati
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="relative">
-            <MapView height="320px" rounded="rounded-b-lg" />
+          <div className="relative isolate">
+            {renderMap('320px', 'rounded-b-lg')}
             <div className="absolute top-2 right-2 z-[500] flex gap-1">
               <Button
                 onClick={() => setIsFullscreen(true)}
@@ -219,8 +220,8 @@ const LocationMap: React.FC<LocationMapProps> = ({ rescueLocation, releaseLocati
         <DialogHeader className="p-4 pb-2 shrink-0">
           <DialogTitle>Location Map - {animalName}</DialogTitle>
         </DialogHeader>
-        <div className="relative flex-1 p-4 pt-2">
-          <MapView height="100%" rounded="rounded-lg" />
+        <div className="relative isolate flex-1 p-4 pt-2">
+          {renderMap('100%', 'rounded-lg')}
           {/* Location legend overlay */}
           <div className="absolute bottom-8 left-6 right-6 z-[500] flex gap-4 flex-wrap pointer-events-none">
             {rescueLocation && (
