@@ -1,5 +1,6 @@
 import 'server-only';
 import { clerkClient } from '@/lib/clerk-server';
+import { normalizeJurisdiction } from '@/lib/jurisdiction';
 
 // Define jurisdiction configuration type
 type JurisdictionConfig = {
@@ -43,7 +44,8 @@ const JURISDICTION_CONFIGS: { [key: string]: JurisdictionConfig } = {
     enabledForms: ['releaseChecklist', 'incidentLog', 'hygieneLog', 'wildlifeRegister'],
     templates: ['VICRegister'],
     enforceReleaseDistance: true,
-    requireVetSignOff: true,
+    // DEECA: health clearance by a vet, an experienced person or an Authorised Officer (Guide p.29, Condition 6).
+    requireVetSignOff: false,
     maxRetentionYears: 3,
     codeOfPractice: 'Wildlife Rehabilitator Authorisation Guide (DEECA, June 2023) - Wildlife Act 1975 s.28A',
     codeOfPracticeUrl: 'https://www.vic.gov.au/wildlife-rehabilitator-authorisation-guide',
@@ -119,7 +121,8 @@ export async function getServerJurisdiction(orgId: string | null): Promise<strin
     const org = await client.organizations.getOrganization({ organizationId: orgId });
     
     // Check for jurisdiction in publicMetadata
-    const jurisdiction = org.publicMetadata?.jurisdiction as string | undefined;
+    // Same clean-up as the browser side (getCurrentJurisdiction): ' vic ' -> 'VIC'.
+    const jurisdiction = normalizeJurisdiction(org.publicMetadata?.jurisdiction);
     
     // Validate jurisdiction exists in our configs
     if (jurisdiction && JURISDICTION_CONFIGS[jurisdiction]) {

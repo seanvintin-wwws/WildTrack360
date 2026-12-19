@@ -733,10 +733,15 @@ export default function AnimalDetailClient({
                     {/* Veterinary Sign-off */}
                     {releaseChecklist?.vetSignOff && (
                       <div className="space-y-1">
-                        <p className="text-sm font-medium text-green-700">Veterinary Sign-off</p>
+                        <p className="text-sm font-medium text-green-700">
+                          {(releaseChecklist.vetSignOff as any)?.clearedBy ? 'Health clearance before release' : 'Veterinary Sign-off'}
+                        </p>
                         <div className="text-sm text-green-700 space-y-0.5">
+                          {(releaseChecklist.vetSignOff as any)?.clearedBy && (
+                            <p>Cleared by: {(releaseChecklist.vetSignOff as any).clearedBy}</p>
+                          )}
                           {(releaseChecklist.vetSignOff as any)?.name && (
-                            <p>Vet: {(releaseChecklist.vetSignOff as any).name}</p>
+                            <p>{(releaseChecklist.vetSignOff as any)?.clearedBy ? 'Name' : 'Vet'}: {(releaseChecklist.vetSignOff as any).name}</p>
                           )}
                           {(releaseChecklist.vetSignOff as any)?.date && (
                             <p>Date: {(releaseChecklist.vetSignOff as any).date}</p>

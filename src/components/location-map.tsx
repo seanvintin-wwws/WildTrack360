@@ -1,11 +1,10 @@
 "use client"
 
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { MapPin, AlertTriangle, Map, Satellite, Expand } from 'lucide-react';
+import { MapPin, AlertTriangle, Expand } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { GoogleMap, Marker, Polyline } from '@react-google-maps/api';
-import { useGoogleMaps } from '@/components/google-maps-provider';
+import { OsmMap } from '@/components/osm/osm-map';
 import { Button } from '@/components/ui/button';
 import { getJurisdictionComplianceConfig } from '@/lib/compliance-rules';
 import { AUSTRALIA_CENTER } from '@/lib/map-defaults';
@@ -35,26 +34,8 @@ const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: numbe
   return R * c;
 };
 
-const mapContainerStyle = {
-  width: '100%',
-  height: '320px',
-  borderBottomLeftRadius: '0.5rem',
-  borderBottomRightRadius: '0.5rem'
-};
-
-const options = {
-  disableDefaultUI: false,
-  zoomControl: true,
-  streetViewControl: false,
-  mapTypeControl: false,
-  fullscreenControl: false,
-};
-
 const LocationMap: React.FC<LocationMapProps> = ({ rescueLocation, releaseLocation, animalName, jurisdiction }) => {
-  const [mapType, setMapType] = useState<'roadmap' | 'satellite'>('roadmap');
   const [isFullscreen, setIsFullscreen] = useState(false);
-  
-  const { isLoaded } = useGoogleMaps();
 
   const complianceConfig = useMemo(() => jurisdiction ? getJurisdictionComplianceConfig(jurisdiction) : null, [jurisdiction]);
   const distanceReq = complianceConfig?.distanceRequirements;
@@ -96,13 +77,6 @@ const LocationMap: React.FC<LocationMapProps> = ({ rescueLocation, releaseLocati
     return [];
   }, [rescueLocation, releaseLocation]);
 
-  const mapKey = useMemo(() => {
-    return [
-      rescueLocation ? `${rescueLocation.lat},${rescueLocation.lng}` : 'no-rescue',
-      releaseLocation ? `${releaseLocation.lat},${releaseLocation.lng}` : 'no-release',
-    ].join('|');
-  }, [rescueLocation, releaseLocation]);
-
   const zoom = useMemo(() => {
     // Calculate appropriate zoom level based on whether we have both locations
     if (rescueLocation && releaseLocation) {
@@ -120,15 +94,6 @@ const LocationMap: React.FC<LocationMapProps> = ({ rescueLocation, releaseLocati
       return 10;
     }
     return 12;
-  }, [rescueLocation, releaseLocation]);
-
-  const fitMapToLocations = useCallback((map: google.maps.Map) => {
-    if (!rescueLocation || !releaseLocation) return;
-
-    const bounds = new google.maps.LatLngBounds();
-    bounds.extend({ lat: rescueLocation.lat, lng: rescueLocation.lng });
-    bounds.extend({ lat: releaseLocation.lat, lng: releaseLocation.lng });
-    map.fitBounds(bounds, 48);
   }, [rescueLocation, releaseLocation]);
 
   if (!rescueLocation && !releaseLocation) {
@@ -149,105 +114,25 @@ const LocationMap: React.FC<LocationMapProps> = ({ rescueLocation, releaseLocati
     );
   }
 
-  if (!isLoaded) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MapPin className="h-5 w-5" />
-            Location Map
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="w-full h-80 rounded-b-lg bg-muted flex items-center justify-center">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-2"></div>
-              <p className="text-sm text-muted-foreground">Loading map...</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
+  const markers = [
+    ...(rescueLocation ? [{ id: 'rescue', lat: rescueLocation.lat, lng: rescueLocation.lng, color: 'red' as const, label: 'R', title: `Rescue Location: ${animalName}`, tooltip: 'Rescue location' }] : []),
+    ...(releaseLocation ? [{ id: 'release', lat: releaseLocation.lat, lng: releaseLocation.lng, color: 'green' as const, label: 'H', title: `Release Location: ${animalName}`, tooltip: 'Release location' }] : []),
+  ];
+  const polylines = rescueLocation && releaseLocation
+    ? [{ points: pathCoordinates, color: '#ffffff', weight: 5 }, { points: pathCoordinates, color: '#3b82f6', weight: 3 }]
+    : [];
 
-  const MapView = ({ containerStyle, showZoomControls = false }: { containerStyle: React.CSSProperties, showZoomControls?: boolean }) => (
-    <GoogleMap
-      key={mapKey}
-      mapContainerStyle={containerStyle}
+  const MapView = ({ height, rounded }: { height: string; rounded: string }) => (
+    <OsmMap
       center={center}
       zoom={zoom}
-      onLoad={fitMapToLocations}
-      options={{
-        ...options,
-        mapTypeId: mapType,
-        zoomControl: showZoomControls || options.zoomControl
-      }}
-    >
-      {rescueLocation && (
-        <Marker
-          position={{ lat: rescueLocation.lat, lng: rescueLocation.lng }}
-          title={`Rescue Location: ${animalName}`}
-          label={{
-            text: 'R',
-            color: 'white',
-            fontSize: '14px',
-            fontWeight: 'bold'
-          }}
-          icon={{
-            path: google.maps.SymbolPath.CIRCLE,
-            scale: 15,
-            fillColor: '#ef4444',
-            fillOpacity: 1,
-            strokeColor: 'white',
-            strokeWeight: 2,
-          }}
-        />
-      )}
-      
-      {releaseLocation && (
-        <Marker
-          position={{ lat: releaseLocation.lat, lng: releaseLocation.lng }}
-          title={`Release Location: ${animalName}`}
-          label={{
-            text: 'H',
-            color: 'white',
-            fontSize: '14px',
-            fontWeight: 'bold'
-          }}
-          icon={{
-            path: google.maps.SymbolPath.CIRCLE,
-            scale: 15,
-            fillColor: '#10b981',
-            fillOpacity: 1,
-            strokeColor: 'white',
-            strokeWeight: 2,
-          }}
-        />
-      )}
-      
-      {rescueLocation && releaseLocation && (
-        <>
-          <Polyline
-            path={pathCoordinates}
-            options={{
-              strokeColor: '#ffffff',
-              strokeOpacity: 1,
-              strokeWeight: 5,
-              geodesic: true,
-            }}
-          />
-          <Polyline
-            path={pathCoordinates}
-            options={{
-              strokeColor: '#3b82f6',
-              strokeOpacity: 1,
-              strokeWeight: 3,
-              geodesic: true,
-            }}
-          />
-        </>
-      )}
-    </GoogleMap>
+      height={height}
+      rounded={rounded}
+      markers={markers}
+      polylines={polylines}
+      fitToMarkers
+      ariaLabel={`Rescue and release locations for ${animalName}`}
+    />
   );
 
   return (
@@ -261,26 +146,16 @@ const LocationMap: React.FC<LocationMapProps> = ({ rescueLocation, releaseLocati
         </CardHeader>
         <CardContent className="p-0">
           <div className="relative">
-            <MapView
-containerStyle={mapContainerStyle} />
-            <div className="absolute top-2 right-2 z-10 flex gap-1">
+            <MapView height="320px" rounded="rounded-b-lg" />
+            <div className="absolute top-2 right-2 z-[500] flex gap-1">
               <Button
                 onClick={() => setIsFullscreen(true)}
                 size="sm"
                 variant="secondary"
+                type="button"
+                aria-label="Open a bigger map"
               >
                 <Expand className="h-4 w-4" />
-              </Button>
-              <Button
-                onClick={() => setMapType(mapType === 'roadmap' ? 'satellite' : 'roadmap')}
-                size="sm"
-                variant="secondary"
-              >
-                {mapType === 'roadmap' ? (
-                  <><Satellite className="h-4 w-4 mr-1" /> Satellite</>
-                ) : (
-                  <><Map className="h-4 w-4 mr-1" /> Street</>
-                )}
               </Button>
             </div>
         </div>
@@ -345,21 +220,9 @@ containerStyle={mapContainerStyle} />
           <DialogTitle>Location Map - {animalName}</DialogTitle>
         </DialogHeader>
         <div className="relative flex-1 p-4 pt-2">
-          <MapView containerStyle={{ width: '100%', height: '100%', borderRadius: '0.5rem' }} showZoomControls={true} />
-          <Button
-            onClick={() => setMapType(mapType === 'roadmap' ? 'satellite' : 'roadmap')}
-            size="sm"
-            variant="secondary"
-            className="absolute top-4 right-6 z-10"
-          >
-            {mapType === 'roadmap' ? (
-              <><Satellite className="h-4 w-4 mr-1" /> Satellite</>
-            ) : (
-              <><Map className="h-4 w-4 mr-1" /> Street</>
-            )}
-          </Button>
+          <MapView height="100%" rounded="rounded-lg" />
           {/* Location legend overlay */}
-          <div className="absolute bottom-4 left-6 right-6 flex gap-4 flex-wrap">
+          <div className="absolute bottom-8 left-6 right-6 z-[500] flex gap-4 flex-wrap pointer-events-none">
             {rescueLocation && (
               <div className="flex items-center gap-2 bg-white/90 backdrop-blur px-3 py-1.5 rounded-md shadow-sm">
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>

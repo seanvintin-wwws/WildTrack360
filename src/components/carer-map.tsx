@@ -1,14 +1,13 @@
 "use client"
 
-import React, { useState, useMemo, useCallback, useEffect } from 'react'
-import { GoogleMap, Marker, InfoWindow, Polyline } from '@react-google-maps/api'
-import { useGoogleMaps } from '@/components/google-maps-provider'
+import React, { useState, useMemo, useEffect } from 'react'
+import { OsmMap, type OsmMarker, type OsmPolyline } from '@/components/osm/osm-map'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { MapPin, Phone, Mail, Users, Map, Satellite, Expand, Search, X, Loader2 } from 'lucide-react'
+import { MapPin, Phone, Mail, Users, Expand, Search, X, Loader2 } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -26,23 +25,15 @@ interface CarerMapProps {
   onSelectCarer?: (carer: CarerMapEntry) => void
 }
 
-const mapContainerStyle = {
-  width: '100%',
-  height: '100%',
-}
-
 const DEFAULT_ZOOM = 10
 
 export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerMapProps) {
-  const { isLoaded } = useGoogleMaps()
   const { location: userLocation } = useUserLocation()
   const [carers, setCarers] = useState<CarerMapEntry[]>([])
   const [reports, setReports] = useState<ReportMapEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedCarer, setSelectedCarer] = useState<CarerMapEntry | null>(null)
   const [selectedReport, setSelectedReport] = useState<ReportMapEntry | null>(null)
-  const [mapType, setMapType] = useState<'roadmap' | 'satellite'>('roadmap')
   const [isFullscreen, setIsFullscreen] = useState(false)
 
   // Filters
@@ -125,10 +116,6 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
     return { lat: avgLat, lng: avgLng }
   }, [filteredCarers, userLocation])
 
-  const handleMarkerClick = useCallback((carer: CarerMapEntry) => {
-    setSelectedCarer(carer)
-  }, [])
-
   const activeFilterCount = [
     specialtyFilter !== 'all' ? 1 : 0,
     searchQuery ? 1 : 0,
@@ -155,80 +142,28 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
     )
   }
 
-  if (!isLoaded) {
-    return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <span className="ml-3 text-muted-foreground">Loading map...</span>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  const MapView = ({ containerStyle }: { containerStyle: React.CSSProperties }) => (
-    <GoogleMap
-      mapContainerStyle={containerStyle}
-      center={mapCenter}
-      zoom={DEFAULT_ZOOM}
-      options={{
-        disableDefaultUI: false,
-        zoomControl: true,
-        streetViewControl: false,
-        mapTypeControl: false,
-        fullscreenControl: false,
-        mapTypeId: mapType,
-      }}
-    >
-      {filteredCarers.map(carer => (
-        <Marker
-          key={carer.id}
-          position={{ lat: carer.lat, lng: carer.lng }}
-          title={carer.name}
-          onClick={() => handleMarkerClick(carer)}
-          icon={{
-            path: google.maps.SymbolPath.CIRCLE,
-            scale: 12,
-            fillColor: '#16a34a',
-            fillOpacity: 1,
-            strokeColor: 'white',
-            strokeWeight: 2,
-          }}
-          label={{
-            text: String(carer.activeAnimalCount),
-            color: 'white',
-            fontSize: '11px',
-            fontWeight: 'bold',
-          }}
-        />
-      ))}
-
-      {selectedCarer && (
-        <InfoWindow
-          position={{ lat: selectedCarer.lat, lng: selectedCarer.lng }}
-          onCloseClick={() => setSelectedCarer(null)}
-        >
+  const carerPopup = (carer: CarerMapEntry) => (
           <div className="min-w-[220px] max-w-[300px] p-1">
-            <h3 className="font-semibold text-base mb-2">{selectedCarer.name}</h3>
+            <h3 className="font-semibold text-base mb-2">{carer.name}</h3>
 
-            {selectedCarer.phone && (
+            {carer.phone && (
               <div className="flex items-center gap-2 text-sm mb-1">
                 <Phone className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <a href={`tel:${selectedCarer.phone}`} className="text-blue-600 hover:underline">
-                  {selectedCarer.phone}
+                <a href={`tel:${carer.phone}`} className="text-blue-600 hover:underline">
+                  {carer.phone}
                 </a>
               </div>
             )}
 
             <div className="flex items-center gap-2 text-sm mb-1">
               <Mail className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-              <span className="truncate">{selectedCarer.email}</span>
+              <span className="truncate">{carer.email}</span>
             </div>
 
             <div className="flex items-center gap-2 text-sm mb-2">
               <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
               <span>
-                {[selectedCarer.suburb, selectedCarer.state, selectedCarer.postcode]
+                {[carer.suburb, carer.state, carer.postcode]
                   .filter(Boolean)
                   .join(', ')}
               </span>
@@ -236,12 +171,12 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
 
             <div className="flex items-center gap-2 text-sm mb-2">
               <Users className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-              <span>{selectedCarer.activeAnimalCount} animal{selectedCarer.activeAnimalCount !== 1 ? 's' : ''} in care</span>
+              <span>{carer.activeAnimalCount} animal{carer.activeAnimalCount !== 1 ? 's' : ''} in care</span>
             </div>
 
-            {selectedCarer.specialties.length > 0 && (
+            {carer.specialties.length > 0 && (
               <div className="flex flex-wrap gap-1 mb-2">
-                {selectedCarer.specialties.map((s, i) => (
+                {carer.specialties.map((s, i) => (
                   <span
                     key={i}
                     className="inline-block bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded"
@@ -254,7 +189,7 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
 
             <div className="mt-2 pt-2 border-t flex items-center gap-3">
               <Link
-                href={`/compliance/carers/${selectedCarer.id}`}
+                href={`/compliance/carers/${carer.id}`}
                 className="text-sm text-blue-600 hover:underline"
               >
                 View full profile
@@ -262,7 +197,7 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
               {onSelectCarer && (
                 <button
                   type="button"
-                  onClick={() => onSelectCarer(selectedCarer)}
+                  onClick={() => onSelectCarer(carer)}
                   className="text-sm font-medium text-white bg-green-600 hover:bg-green-700 px-3 py-1 rounded"
                 >
                   Assign
@@ -270,70 +205,73 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
               )}
             </div>
           </div>
-        </InfoWindow>
-      )}
+  )
 
-      {/* Animal report markers */}
-      {reports.map(report => (
-        <Marker
-          key={`report-${report.id}`}
-          position={{ lat: report.lat, lng: report.lng }}
-          title={report.species || 'Animal report'}
-          onClick={() => setSelectedReport(report)}
-          icon={{
-            path: google.maps.SymbolPath.BACKWARD_CLOSED_ARROW,
-            scale: 6,
-            fillColor: '#dc2626',
-            fillOpacity: 1,
-            strokeColor: 'white',
-            strokeWeight: 2,
-          }}
-        />
-      ))}
-
-      {selectedReport && (
-        <InfoWindow
-          position={{ lat: selectedReport.lat, lng: selectedReport.lng }}
-          onCloseClick={() => setSelectedReport(null)}
-        >
+  const reportPopup = (report: ReportMapEntry) => (
           <div className="min-w-[180px] max-w-[260px] p-1">
             <h3 className="font-semibold text-base mb-1">
-              {selectedReport.species || 'Unknown species'}
+              {report.species || 'Unknown species'}
             </h3>
             <div className="text-sm text-gray-600 mb-1">
-              Reported by {selectedReport.callerName?.trim() || 'Unknown caller'}
+              Reported by {report.callerName?.trim() || 'Unknown caller'}
             </div>
-            {selectedReport.location && (
+            {report.location && (
               <div className="text-sm text-gray-500 mb-1 truncate">
-                {selectedReport.location}
+                {report.location}
               </div>
             )}
             <div className="text-xs text-gray-400">
-              {new Date(selectedReport.dateTime).toLocaleDateString('en-AU', {
+              {new Date(report.dateTime).toLocaleDateString('en-AU', {
                 day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
               })}
             </div>
           </div>
-        </InfoWindow>
-      )}
+  )
 
-      {/* Distance lines from each carer to the selected report */}
-      {selectedReport && filteredCarers.map(carer => (
-        <Polyline
-          key={`line-${carer.id}-${selectedReport.id}`}
-          path={[
-            { lat: carer.lat, lng: carer.lng },
-            { lat: selectedReport.lat, lng: selectedReport.lng },
-          ]}
-          options={{
-            strokeColor: '#6b7280',
-            strokeOpacity: 0.5,
-            strokeWeight: 2,
-            geodesic: true,
-          }}
-        />
-      ))}
-    </GoogleMap>
+  const markers: OsmMarker[] = [
+    ...filteredCarers.map(carer => ({
+      id: `carer-${carer.id}`,
+      lat: carer.lat,
+      lng: carer.lng,
+      color: 'green' as const,
+      label: String(carer.activeAnimalCount),
+      title: carer.name,
+      popup: carerPopup(carer),
+    })),
+    ...reports.map(report => ({
+      id: `report-${report.id}`,
+      lat: report.lat,
+      lng: report.lng,
+      color: 'red' as const,
+      label: '!',
+      title: report.species || 'Animal report',
+      popup: reportPopup(report),
+      onClick: () => setSelectedReport(report),
+    })),
+  ]
+
+  // Distance lines from each carer to the selected report
+  const polylines: OsmPolyline[] = selectedReport
+    ? filteredCarers.map(carer => ({
+        points: [
+          { lat: carer.lat, lng: carer.lng },
+          { lat: selectedReport.lat, lng: selectedReport.lng },
+        ],
+        color: '#6b7280',
+        weight: 2,
+      }))
+    : []
+
+  const MapView = ({ height }: { height: string }) => (
+    <OsmMap
+      center={mapCenter}
+      zoom={DEFAULT_ZOOM}
+      height={height}
+      markers={markers}
+      polylines={polylines}
+      fitToMarkers={filteredCarers.length > 0}
+      ariaLabel="Map of carers and animal reports"
+    />
   )
 
   return (
@@ -400,9 +338,9 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
         <Card>
           <CardContent className="p-0">
             <div className="relative h-[500px] sm:h-[600px]">
-              <MapView containerStyle={mapContainerStyle} />
+              <MapView height="100%" />
 
-              <div className="absolute top-3 right-3 z-10 flex gap-1">
+              <div className="absolute top-3 right-3 z-[500] flex gap-1">
                 <Button
                   onClick={() => setIsFullscreen(true)}
                   size="sm"
@@ -410,27 +348,16 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
                 >
                   <Expand className="h-4 w-4" />
                 </Button>
-                <Button
-                  onClick={() => setMapType(mapType === 'roadmap' ? 'satellite' : 'roadmap')}
-                  size="sm"
-                  variant="secondary"
-                >
-                  {mapType === 'roadmap' ? (
-                    <><Satellite className="h-4 w-4 mr-1" /> Satellite</>
-                  ) : (
-                    <><Map className="h-4 w-4 mr-1" /> Street</>
-                  )}
-                </Button>
               </div>
 
               {/* Legend */}
-              <div className="absolute bottom-3 left-3 flex gap-2 flex-wrap">
+              <div className="absolute bottom-6 left-3 z-[500] flex gap-2 flex-wrap pointer-events-none">
                 <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur px-3 py-1.5 rounded-md shadow-sm">
                   <div className="w-3 h-3 bg-green-600 rounded-full"></div>
                   <span className="text-sm">Carer location</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur px-3 py-1.5 rounded-md shadow-sm">
-                  <div className="w-3 h-3 bg-red-600" style={{ clipPath: 'polygon(50% 100%, 0% 0%, 100% 0%)' }}></div>
+                  <div className="w-3 h-3 bg-red-600 rounded-full"></div>
                   <span className="text-sm">Animal report</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur px-3 py-1.5 rounded-md shadow-sm">
@@ -455,19 +382,7 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
             </DialogTitle>
           </DialogHeader>
           <div className="relative flex-1 p-4 pt-2">
-            <MapView containerStyle={{ width: '100%', height: '100%', borderRadius: '0.5rem' }} />
-            <Button
-              onClick={() => setMapType(mapType === 'roadmap' ? 'satellite' : 'roadmap')}
-              size="sm"
-              variant="secondary"
-              className="absolute top-4 right-6 z-10"
-            >
-              {mapType === 'roadmap' ? (
-                <><Satellite className="h-4 w-4 mr-1" /> Satellite</>
-              ) : (
-                <><Map className="h-4 w-4 mr-1" /> Street</>
-              )}
-            </Button>
+            <MapView height="100%" />
           </div>
         </DialogContent>
       </Dialog>

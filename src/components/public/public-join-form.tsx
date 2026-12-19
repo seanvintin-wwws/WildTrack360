@@ -206,7 +206,7 @@ export function PublicJoinForm({ handle, applicationId, locationId, tiers, templ
             }));
             setAddressSearch(d.formattedAddress);
           }}
-          placeholder="Start typing your address…"
+          placeholder="Type your address, then press Find"
         />
         <Input
           placeholder="Address line 1"

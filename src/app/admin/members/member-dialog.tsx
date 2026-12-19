@@ -169,7 +169,7 @@ export function MemberDialog({ open, onOpenChange, initial, onSubmit }: Props) {
                 set('postcode', details.postcode);
                 setAddressSearch(details.formattedAddress);
               }}
-              placeholder="Start typing an address..."
+              placeholder="Type an address, then press Find"
             />
             <Input
               placeholder="Address line 1"

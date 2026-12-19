@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { MapPin, Send, Loader2, CheckCircle, Clock, ExternalLink, ImageIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { GoogleMap, Marker, useJsApiLoader } from '@react-google-maps/api';
+import { OsmMap } from '@/components/osm/osm-map';
 import { getPhotoUrl } from '@/lib/photo-url';
 
 interface PindropSession {
@@ -36,7 +36,6 @@ interface PindropPanelProps {
   }) => void;
 }
 
-const MAPS_LIBRARIES: ('places')[] = ['places'];
 
 export function PindropPanel({ callLogId, callerPhone, onDataReceived }: PindropPanelProps) {
   const [session, setSession] = useState<PindropSession | null>(null);
@@ -44,11 +43,6 @@ export function PindropPanel({ callLogId, callerPhone, onDataReceived }: Pindrop
   const [polling, setPolling] = useState(false);
   const { toast } = useToast();
 
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '';
-  const { isLoaded } = useJsApiLoader({
-    googleMapsApiKey: apiKey,
-    libraries: MAPS_LIBRARIES,
-  });
 
   const fetchSession = useCallback(async (sessionId: string) => {
     try {
@@ -218,24 +212,13 @@ export function PindropPanel({ callLogId, callerPhone, onDataReceived }: Pindrop
             </div>
 
             {/* Map showing pin location */}
-            {session.lat && session.lng && apiKey && isLoaded && (
+            {session.lat && session.lng && (
               <div className="rounded-lg overflow-hidden border">
-                <GoogleMap
-                  mapContainerStyle={{ width: '100%', height: '200px' }}
-                  center={{ lat: session.lat, lng: session.lng }}
-                  zoom={15}
-                  options={{
-                    disableDefaultUI: true,
-                    zoomControl: true,
-                    draggable: true,
-                  }}
-                >
-                  <Marker position={{ lat: session.lat, lng: session.lng }} />
-                </GoogleMap>
+                <OsmMap center={{ lat: session.lat, lng: session.lng }} zoom={15} height="200px" markers={[{ id: 'pin', lat: session.lat, lng: session.lng, title: "Caller's pin" }]} ariaLabel="Where the caller dropped their pin" />
               </div>
             )}
 
-            {session.lat && session.lng && (!apiKey || !isLoaded) && (
+            {session.lat && session.lng && (
               <div className="rounded-md bg-muted p-3 text-sm">
                 <span className="text-muted-foreground">Coordinates:</span>{' '}
                 {session.lat.toFixed(6)}, {session.lng.toFixed(6)}
@@ -288,11 +271,6 @@ export function PindropPanel({ callLogId, callerPhone, onDataReceived }: Pindrop
  * Server-rendered read-only view of a pindrop session (for the call log detail page).
  */
 export function PindropResultCard({ session }: { session: PindropSession }) {
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '';
-  const { isLoaded } = useJsApiLoader({
-    googleMapsApiKey: apiKey,
-    libraries: MAPS_LIBRARIES,
-  });
 
   if (session.status !== 'SUBMITTED') return null;
 
@@ -335,24 +313,13 @@ export function PindropResultCard({ session }: { session: PindropSession }) {
           )}
         </div>
 
-        {session.lat && session.lng && apiKey && isLoaded && (
+        {session.lat && session.lng && (
           <div className="rounded-lg overflow-hidden border">
-            <GoogleMap
-              mapContainerStyle={{ width: '100%', height: '200px' }}
-              center={{ lat: session.lat, lng: session.lng }}
-              zoom={15}
-              options={{
-                disableDefaultUI: true,
-                zoomControl: true,
-                draggable: true,
-              }}
-            >
-              <Marker position={{ lat: session.lat, lng: session.lng }} />
-            </GoogleMap>
+            <OsmMap center={{ lat: session.lat, lng: session.lng }} zoom={15} height="200px" markers={[{ id: 'pin', lat: session.lat, lng: session.lng, title: "Caller's pin" }]} ariaLabel="Where the caller dropped their pin" />
           </div>
         )}
 
-        {session.lat && session.lng && (!apiKey || !isLoaded) && (
+        {session.lat && session.lng && (
           <div className="rounded-md bg-muted p-3 text-sm">
             Coordinates: {session.lat.toFixed(6)}, {session.lng.toFixed(6)}
           </div>

@@ -23,7 +23,7 @@ WildTrack360 is a comprehensive wildlife conservation management application des
 - **MCP Server**: Clerk OAuth-secured [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp` so Claude, ChatGPT, and other MCP clients can query animals, carers, and reports on a user's behalf ([docs](docs/mcp-server.md))
 - **Email Notifications**: Resend-backed admin alerts and payment receipts
 - **Error Monitoring**: Sentry integration for production error tracking
-- **Maps & Weather**: Google Maps/Places, OpenStreetMap/Nominatim reverse geocoding, and Google Weather integration
+- **Maps & Weather**: OpenStreetMap maps (Leaflet) and Nominatim address search (free, no key), and Google Weather integration
 - **Mobile Responsive**: Works on desktop, tablet, and mobile with dark/light theme support
 
 ## Architecture
@@ -44,7 +44,7 @@ WildTrack360 is a comprehensive wildlife conservation management application des
 | **Payments** | Square |
 | **AI Assistant** | Vercel AI SDK with AWS Bedrock |
 | **Monitoring** | Sentry |
-| **Maps & Weather** | Google Maps/Places, OpenStreetMap/Nominatim, Google Weather API |
+| **Maps & Weather** | OpenStreetMap (Leaflet), Nominatim, Google Weather API |
 | **Export** | ExcelJS (spreadsheets), jsPDF (PDF) |
 | **Testing** | Vitest |
 
@@ -54,7 +54,7 @@ WildTrack360 is a comprehensive wildlife conservation management application des
 - PostgreSQL database (local, Docker, or cloud)
 - Clerk account for authentication
 - AWS account (optional, for S3 photo storage, SNS SMS, and Bedrock-powered Wally)
-- Google Maps and Google Weather API keys (optional, for map/geocoding and weather features)
+- Google Weather API key (optional, for weather). Maps use OpenStreetMap and need no key.
 - Square developer account (optional, for memberships, donations, and payments)
 - Resend account (optional, for transactional email)
 
@@ -153,7 +153,6 @@ AWS_SECRET_ACCESS_KEY=...
 BEDROCK_MODEL_ID=au.anthropic.claude-haiku-4-5-20251001-v1:0
 
 # Optional: Maps and weather
-NEXT_PUBLIC_GOOGLE_MAPS_KEY=...
 GOOGLE_WEATHER_API_KEY=...
 
 # Optional: Email
