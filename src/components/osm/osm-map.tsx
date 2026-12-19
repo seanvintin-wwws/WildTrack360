@@ -19,6 +19,8 @@ export interface OsmMarker {
   draggable?: boolean;
   onDragEnd?: (lat: number, lng: number) => void;
   onClick?: () => void;
+  /** Called when this marker's popup is closed. */
+  onPopupClose?: () => void;
 }
 
 export interface OsmPolyline {

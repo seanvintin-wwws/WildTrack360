@@ -66,6 +66,8 @@ export function AddressAutocomplete({
   const runSearch = useCallback(async () => {
     const q = value.trim();
     if (q.length < 3) {
+      setResults([]);
+      setShowDropdown(false);
       setMessage("Type at least 3 letters of the address.");
       return;
     }
@@ -88,6 +90,8 @@ export function AddressAutocomplete({
 
   const selectResult = useCallback(
     (r: GeocodeResult) => {
+      searchSeq.current += 1; // ignore any search still running
+      setSearching(false);
       setShowDropdown(false);
       setResults([]);
       onSelect(toAddressDetails(r));
@@ -103,11 +107,16 @@ export function AddressAutocomplete({
           onChange={(e) => {
             onChange(e.target.value);
             setMessage(null);
+            // The text changed, so old matches (and any search still running) no longer apply.
+            searchSeq.current += 1;
+            setResults([]);
+            setShowDropdown(false);
+            setSearching(false);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault(); // find the address, don't submit the whole form
-              runSearch();
+              if (!searching) runSearch();
             }
           }}
           onFocus={() => {

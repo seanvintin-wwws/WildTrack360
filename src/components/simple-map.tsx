@@ -30,7 +30,7 @@ const SimpleMap: React.FC<SimpleMapProps> = ({ center, onLocationChange, initial
   }, [initialMarker]);
 
   return (
-    <div className="relative">
+    <div className="relative isolate">
       <OsmMap
         center={markerPosition || center}
         zoom={12}
