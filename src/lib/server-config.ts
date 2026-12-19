@@ -119,7 +119,8 @@ export async function getServerJurisdiction(orgId: string | null): Promise<strin
     const org = await client.organizations.getOrganization({ organizationId: orgId });
     
     // Check for jurisdiction in publicMetadata
-    const jurisdiction = org.publicMetadata?.jurisdiction as string | undefined;
+    // Same clean-up as the browser side (getCurrentJurisdiction): ' vic ' -> 'VIC'.
+    const jurisdiction = (org.publicMetadata?.jurisdiction as string | undefined)?.toString().trim().toUpperCase();
     
     // Validate jurisdiction exists in our configs
     if (jurisdiction && JURISDICTION_CONFIGS[jurisdiction]) {
