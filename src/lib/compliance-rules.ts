@@ -45,6 +45,16 @@ export interface JurisdictionComplianceConfig extends JurisdictionConfig {
     signOffRequired: boolean;
     forJuveniles: boolean;
     forSpecificSpecies: string[];
+    /**
+     * When set, the release checklist records a health clearance instead of a
+     * vet-only sign-off: who cleared the animal (one of these roles), their name
+     * and the date. The first role is the default.
+     */
+    clearance?: {
+      title: string;
+      description: string;
+      roles: string[];
+    };
   };
 }
 
@@ -978,7 +988,8 @@ export const JURISDICTION_COMPLIANCE_CONFIGS: { [key: string]: JurisdictionCompl
     // distance cap like ACT's 10km - "enforced: true" here means the *rule* is
     // enforced (home-range based), not that releaseDistance below is a hard limit.
     enforceReleaseDistance: true,
-    requireVetSignOff: true,
+    // DEECA does not require a vet to sign off a release (see vetRequirements below).
+    requireVetSignOff: false,
     maxRetentionYears: 3,
     codeOfPractice: 'Wildlife Rehabilitator Authorisation Guide (DEECA, June 2023) - Wildlife Act 1975 s.28A',
     codeOfPracticeUrl: 'https://www.vic.gov.au/wildlife-rehabilitator-authorisation-guide',
@@ -1006,12 +1017,29 @@ export const JURISDICTION_COMPLIANCE_CONFIGS: { [key: string]: JurisdictionCompl
       enforced: true
     },
     vetRequirements: {
-      // Condition 6: quarantine release sign-off; Condition 10: euthanasia by vet
-      // wherever practical; Condition 13: threatened (FFG Act) species need advice
-      // logged from a vet or experienced rehabilitator on assessment.
+      // DEECA does not require a VET to sign off a release. The Wildlife
+      // Rehabilitator Authorisation Guide (June 2023) p.29 lists, as a fitness-for-
+      // release check, that the animal "Has been checked by a veterinarian/person
+      // experienced in the species for any diseases that may be transmitted to
+      // native populations and been cleared". Condition 6 (p.12): release from
+      // quarantine once "a registered veterinary practitioner, a person experienced
+      // in diagnosing illnesses, diseases and injuries in the species ... or a
+      // Conservation Regulator Authorised Officer" advises it is safe. Condition 23
+      // requires vet assessment/advice to be recorded where given.
+      // So the checklist records a health clearance (who, name, date), required.
       signOffRequired: true,
       forJuveniles: false,
-      forSpecificSpecies: ['FFG Act threatened species']
+      forSpecificSpecies: [],
+      clearance: {
+        title: 'Health clearance before release',
+        description:
+          'DEECA: the animal "has been checked by a veterinarian/person experienced in the species for any diseases that may be transmitted to native populations and been cleared" (Wildlife Rehabilitator Authorisation Guide, June 2023, p.29; Condition 6).',
+        roles: [
+          'Experienced rehabilitator',
+          'Registered veterinary practitioner',
+          'Conservation Regulator Authorised Officer',
+        ],
+      },
     }
   },
   // National – no state-specific compliance rules but core platform features (release checklists) are enabled

@@ -12,12 +12,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Save, MapPin, Calendar, CheckCircle } from "lucide-react";
 import Link from "next/link";
-import { useOrganization } from '@/lib/clerk-client';
+import { useOrganization, useUser } from '@/lib/clerk-client';
 import { getCurrentJurisdiction } from '@/lib/config';
 import { getJurisdictionComplianceConfig, isFormRequired } from '@/lib/compliance-rules';
 import { LocationPicker } from '@/components/location-picker';
 import LocationMap from '@/components/location-map';
 import { toast } from '@/lib/toast';
+
+/** Today's date as yyyy-mm-dd in the browser's own time zone (not UTC). */
+function todayLocal(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
 function NewReleaseChecklistForm() {
   const router = useRouter();
@@ -25,6 +32,8 @@ function NewReleaseChecklistForm() {
   const jurisdiction = getCurrentJurisdiction();
   const complianceConfig = getJurisdictionComplianceConfig(jurisdiction);
   const { organization } = useOrganization();
+  const { user } = useUser();
+  const clearance = complianceConfig.vetRequirements.clearance;
   const [animals, setAnimals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -51,11 +60,21 @@ function NewReleaseChecklistForm() {
     name: string;
     signature: string;
     date: string;
+    clearedBy?: string;
   }>({
     name: '',
     signature: '',
-    date: ''
+    // Today's date in the carer's own time zone (yyyy-mm-dd).
+    date: clearance ? todayLocal() : '',
+    clearedBy: clearance?.roles[0],
   });
+
+  // Pre-fill the clearance name with the logged-in person, once their details load.
+  useEffect(() => {
+    if (!clearance || !user) return;
+    const fullName = user.fullName || [user.firstName, user.lastName].filter(Boolean).join(' ');
+    if (fullName) setVetSignOff(prev => (prev.name ? prev : { ...prev, name: fullName }));
+  }, [clearance, user]);
   const [notes, setNotes] = useState<string>('');
 
   // Validation errors
@@ -68,6 +87,7 @@ function NewReleaseChecklistForm() {
       name?: string;
       signature?: string;
       date?: string;
+      clearedBy?: string;
     };
   }>({});
 
@@ -139,7 +159,17 @@ function NewReleaseChecklistForm() {
       newErrors.fitnessIndicators = 'At least one fitness indicator must be selected';
     }
 
-    if (complianceConfig.vetRequirements.signOffRequired) {
+    if (clearance) {
+      if (!vetSignOff.clearedBy) {
+        newErrors.vetSignOff = { ...newErrors.vetSignOff, clearedBy: 'Choose who cleared the animal' };
+      }
+      if (!vetSignOff.name.trim()) {
+        newErrors.vetSignOff = { ...newErrors.vetSignOff, name: 'Name is required' };
+      }
+      if (!vetSignOff.date) {
+        newErrors.vetSignOff = { ...newErrors.vetSignOff, date: 'Date is required' };
+      }
+    } else if (complianceConfig.vetRequirements.signOffRequired) {
       if (!vetSignOff.name) {
         newErrors.vetSignOff = { ...newErrors.vetSignOff, name: 'Veterinarian name is required' };
       }
@@ -170,7 +200,11 @@ function NewReleaseChecklistForm() {
         within10km,
         fitnessIndicators,
         releaseType: releaseType.toUpperCase(),
-        vetSignOff: complianceConfig.vetRequirements.signOffRequired ? vetSignOff : null,
+        vetSignOff: clearance
+          ? { clearedBy: vetSignOff.clearedBy, name: vetSignOff.name.trim(), date: vetSignOff.date }
+          : complianceConfig.vetRequirements.signOffRequired
+            ? vetSignOff
+            : null,
         notes,
       };
       const response = await fetch('/api/release-checklists', {
@@ -427,57 +461,112 @@ function NewReleaseChecklistForm() {
           </CardContent>
         </Card>
 
-        {/* Veterinary Sign-off (always visible; optional unless required by jurisdiction) */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Veterinary Sign-off</CardTitle>
-            <CardDescription>
-              {complianceConfig.vetRequirements.signOffRequired
-                ? `Required for ${jurisdiction} releases`
-                : `Optional for ${jurisdiction} releases`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="vetName">Veterinarian Name{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
-              <Input
-                id="vetName"
-                placeholder="Enter veterinarian name"
-                value={vetSignOff.name}
-                onChange={(e) => setVetSignOff(prev => ({ ...prev, name: e.target.value }))}
-              />
-              {errors.vetSignOff?.name && (
-                <p className="text-sm text-red-600">{errors.vetSignOff.name}</p>
-              )}
-            </div>
+        {clearance ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{clearance.title}</CardTitle>
+              <CardDescription>{clearance.description}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Cleared by *</legend>
+                {clearance.roles.map((role) => (
+                  <label key={role} className="flex items-center gap-3 rounded-md border p-3 text-base cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                    <input
+                      type="radio"
+                      name="clearedBy"
+                      value={role}
+                      checked={vetSignOff.clearedBy === role}
+                      onChange={() => setVetSignOff(prev => ({ ...prev, clearedBy: role }))}
+                      className="h-5 w-5 accent-primary"
+                    />
+                    {role}
+                  </label>
+                ))}
+                {errors.vetSignOff?.clearedBy && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.clearedBy}</p>
+                )}
+              </fieldset>
 
-            <div className="space-y-2">
-              <Label htmlFor="vetSignature">Signature{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
-              <Input
-                id="vetSignature"
-                placeholder="Enter signature or initials"
-                value={vetSignOff.signature}
-                onChange={(e) => setVetSignOff(prev => ({ ...prev, signature: e.target.value }))}
-              />
-              {errors.vetSignOff?.signature && (
-                <p className="text-sm text-red-600">{errors.vetSignOff.signature}</p>
-              )}
-            </div>
+              <div className="space-y-2">
+                <Label htmlFor="clearanceName">Name of the person who cleared it *</Label>
+                <Input
+                  id="clearanceName"
+                  value={vetSignOff.name}
+                  onChange={(e) => setVetSignOff(prev => ({ ...prev, name: e.target.value }))}
+                />
+                {errors.vetSignOff?.name && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.name}</p>
+                )}
+              </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="vetDate">Date{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
-              <Input
-                id="vetDate"
-                type="date"
-                value={vetSignOff.date}
-                onChange={(e) => setVetSignOff(prev => ({ ...prev, date: e.target.value }))}
-              />
-              {errors.vetSignOff?.date && (
-                <p className="text-sm text-red-600">{errors.vetSignOff.date}</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+              <div className="space-y-2">
+                <Label htmlFor="clearanceDate">Date cleared *</Label>
+                <Input
+                  id="clearanceDate"
+                  type="date"
+                  value={vetSignOff.date}
+                  onChange={(e) => setVetSignOff(prev => ({ ...prev, date: e.target.value }))}
+                />
+                {errors.vetSignOff?.date && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.date}</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          /* Veterinary Sign-off for jurisdictions that require a vet (optional unless required) */
+          <Card>
+            <CardHeader>
+              <CardTitle>Veterinary Sign-off</CardTitle>
+              <CardDescription>
+                {complianceConfig.vetRequirements.signOffRequired
+                  ? `Required for ${jurisdiction} releases`
+                  : `Optional for ${jurisdiction} releases`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="vetName">Veterinarian Name{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
+                <Input
+                  id="vetName"
+                  placeholder="Enter veterinarian name"
+                  value={vetSignOff.name}
+                  onChange={(e) => setVetSignOff(prev => ({ ...prev, name: e.target.value }))}
+                />
+                {errors.vetSignOff?.name && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.name}</p>
+                )}
+              </div>
+  
+              <div className="space-y-2">
+                <Label htmlFor="vetSignature">Signature{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
+                <Input
+                  id="vetSignature"
+                  placeholder="Enter signature or initials"
+                  value={vetSignOff.signature}
+                  onChange={(e) => setVetSignOff(prev => ({ ...prev, signature: e.target.value }))}
+                />
+                {errors.vetSignOff?.signature && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.signature}</p>
+                )}
+              </div>
+  
+              <div className="space-y-2">
+                <Label htmlFor="vetDate">Date{complianceConfig.vetRequirements.signOffRequired ? ' *' : ' (optional)'} </Label>
+                <Input
+                  id="vetDate"
+                  type="date"
+                  value={vetSignOff.date}
+                  onChange={(e) => setVetSignOff(prev => ({ ...prev, date: e.target.value }))}
+                />
+                {errors.vetSignOff?.date && (
+                  <p className="text-sm text-red-600">{errors.vetSignOff.date}</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Notes */}
         <Card className="lg:col-span-2">
