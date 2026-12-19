@@ -64,17 +64,24 @@ function NewReleaseChecklistForm() {
   }>({
     name: '',
     signature: '',
-    // Today's date in the carer's own time zone (yyyy-mm-dd).
-    date: clearance ? todayLocal() : '',
-    clearedBy: clearance?.roles[0],
+    date: '',
+    clearedBy: undefined,
   });
 
-  // Pre-fill the clearance name with the logged-in person, once their details load.
+  // Fill in the clearance defaults once they're known. The jurisdiction (and so
+  // `clearance`) and the logged-in user both load after the first render, so the
+  // initial state can't rely on them. Never overwrite anything already entered.
+  const defaultRole = clearance?.roles[0];
   useEffect(() => {
-    if (!clearance || !user) return;
-    const fullName = user.fullName || [user.firstName, user.lastName].filter(Boolean).join(' ');
-    if (fullName) setVetSignOff(prev => (prev.name ? prev : { ...prev, name: fullName }));
-  }, [clearance, user]);
+    if (!defaultRole) return;
+    const fullName = user ? user.fullName || [user.firstName, user.lastName].filter(Boolean).join(' ') : '';
+    setVetSignOff(prev => ({
+      ...prev,
+      clearedBy: prev.clearedBy || defaultRole,
+      date: prev.date || todayLocal(),
+      name: prev.name || fullName,
+    }));
+  }, [defaultRole, user]);
   const [notes, setNotes] = useState<string>('');
 
   // Validation errors
