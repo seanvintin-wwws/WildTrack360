@@ -121,6 +121,7 @@ export default async function ReleaseChecklistDetailPage({
                       </Badge>
                     </TableCell>
                   </TableRow>
+                  {jurisdiction !== 'VIC' && (
                   <TableRow>
                     <TableCell className="font-medium">Distance Check</TableCell>
                     <TableCell>
@@ -129,6 +130,7 @@ export default async function ReleaseChecklistDetailPage({
                       </Badge>
                     </TableCell>
                   </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </CardContent>
@@ -232,6 +234,7 @@ export default async function ReleaseChecklistDetailPage({
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-3">
+                {jurisdiction !== 'VIC' && (
                 <div className="flex items-center justify-between">
                   <span className="text-sm">Distance Check</span>
                   {checklist.within10km ? (
@@ -240,6 +243,7 @@ export default async function ReleaseChecklistDetailPage({
                     <AlertTriangle className="h-4 w-4 text-orange-600" />
                   )}
                 </div>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="text-sm">{getJsonValue(checklist.vetSignOff, 'clearedBy') ? 'Health clearance' : 'Vet Sign-off'}</span>
                   <CheckCircle className="h-4 w-4 text-green-600" />

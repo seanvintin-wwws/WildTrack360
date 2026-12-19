@@ -1,3 +1,4 @@
+import { CLEARANCE_ROLES } from './release-clearance';
 // Removed invalid import: JurisdictionConfig is not exported from @prisma/client
 
 import { JurisdictionConfig } from "./types";
@@ -1036,11 +1037,7 @@ export const JURISDICTION_COMPLIANCE_CONFIGS: { [key: string]: JurisdictionCompl
         title: 'Health clearance before release',
         description:
           'DEECA: the animal "has been checked by a veterinarian/person experienced in the species for any diseases that may be transmitted to native populations and been cleared" (Wildlife Rehabilitator Authorisation Guide, June 2023, p.29; Condition 6).',
-        roles: [
-          'Experienced rehabilitator',
-          'Registered veterinary practitioner',
-          'Conservation Regulator Authorised Officer',
-        ],
+        roles: [...CLEARANCE_ROLES],
       },
     },
     // DEECA Wildlife Rehabilitator Authorisation Guide (June 2023) p.29-30, "How to

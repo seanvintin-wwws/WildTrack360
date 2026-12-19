@@ -2000,12 +2000,19 @@
           },
           "fitnessIndicators": {},
           "vetSignOff": {
-            "type": [
-              "object",
-              "null"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
             ],
-            "additionalProperties": {},
-            "description": "Health clearance (VIC: clearedBy, name, date) or vet sign-off (name, signature, date)"
+            "description": "Health clearance (VIC: clearedBy, name, date), vet sign-off (name, signature, date) or a legacy boolean"
           },
           "photos": {},
           "completed": {
@@ -2076,11 +2083,35 @@
           },
           "fitnessIndicators": {},
           "vetSignOff": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "additionalProperties": {}
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "clearedBy": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "date": {
+                    "type": "string"
+                  },
+                  "signature": {
+                    "type": "string"
+                  },
+                  "license": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "photos": {},
           "completed": {

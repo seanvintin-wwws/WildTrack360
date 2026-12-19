@@ -151,59 +151,85 @@ function NewReleaseChecklistForm() {
     );
   };
 
-  // Default the release location to where the animal was found (DEECA Condition 21:
-  // release where found if suitable). Only fills an empty location; never
-  // overwrites one the carer picked. Uses the saved rescue coordinates, or looks
-  // up the rescue address if none were saved.
-  const [foundLocation, setFoundLocation] = useState<typeof releaseLocation>(null);
-  const [pickerKey, setPickerKey] = useState(0);
+  // VIC: default the release location to where the animal was found (DEECA
+  // Condition 21: release where found if suitable). Only the animal's SAVED map
+  // coordinates are used automatically. If none were saved, the carer can press
+  // "Use where it was found" to look up the rescue address on the map (the
+  // address is only sent to the map service when they press it).
+  const isVic = jurisdiction === 'VIC';
   const selectedAnimal = animals.find(a => a.id === selectedAnimalId);
+  const [releaseLocationIsAuto, setReleaseLocationIsAuto] = useState(false);
+  const [pickerKey, setPickerKey] = useState(0);
+  const [lookingUpFound, setLookingUpFound] = useState(false);
+  const [foundLookupFailed, setFoundLookupFailed] = useState(false);
+  // VIC: whether the animal was released where it was found (DEECA fate 80 or 81).
+  const [releasedWhereFound, setReleasedWhereFound] = useState<'yes' | 'no'>('yes');
+
+  const rescueText = (a: any) =>
+    a?.rescueLocation || [a?.rescueAddress, a?.rescueSuburb, a?.rescuePostcode].filter(Boolean).join(', ');
+  const foundLocationFor = (a: any, lat: number, lng: number) => ({
+    lat,
+    lng,
+    address: rescueText(a) || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+    streetAddress: a?.rescueAddress || undefined,
+    suburb: a?.rescueSuburb || undefined,
+    postcode: a?.rescuePostcode || undefined,
+  });
+  const savedFoundCoords = (a: any): { lat: number; lng: number } | null => {
+    const c = a?.rescueCoordinates;
+    return c && Number.isFinite(c.lat) && Number.isFinite(c.lng) ? { lat: c.lat, lng: c.lng } : null;
+  };
+
   useEffect(() => {
-    if (!selectedAnimal || releaseLocation) return;
-    const a = selectedAnimal;
-    const text = a.rescueLocation || [a.rescueAddress, a.rescueSuburb, a.rescuePostcode].filter(Boolean).join(', ');
-    if (!text && !a.rescueCoordinates) return;
-    let cancelled = false;
-    (async () => {
-      let lat: number | undefined = a.rescueCoordinates?.lat;
-      let lng: number | undefined = a.rescueCoordinates?.lng;
-      if (!(Number.isFinite(lat) && Number.isFinite(lng)) && text) {
-        try {
-          const r = await fetch(
-            `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=au&q=${encodeURIComponent(text)}`
-          );
-          const hits = await r.json();
-          if (hits?.[0]) {
-            lat = parseFloat(hits[0].lat);
-            lng = parseFloat(hits[0].lon);
-          }
-        } catch {
-          /* leave it for the carer to pick */
-        }
-      }
-      if (cancelled || !(Number.isFinite(lat) && Number.isFinite(lng))) return;
-      const loc = {
-        lat: lat as number,
-        lng: lng as number,
-        address: text,
-        streetAddress: a.rescueAddress || undefined,
-        suburb: a.rescueSuburb || undefined,
-        postcode: a.rescuePostcode || undefined,
-      };
-      setFoundLocation(loc);
-      setReleaseLocation(prev => prev ?? loc);
-      setPickerKey(k => k + 1);
-    })();
-    return () => {
-      cancelled = true;
-    };
+    setFoundLookupFailed(false);
+    if (!isVic || !selectedAnimal) return;
+    // Keep a location the carer chose; replace one we filled in automatically.
+    if (releaseLocation && !releaseLocationIsAuto) return;
+    const c = savedFoundCoords(selectedAnimal);
+    if (c) {
+      setReleaseLocation(foundLocationFor(selectedAnimal, c.lat, c.lng));
+      setReleaseLocationIsAuto(true);
+    } else if (releaseLocationIsAuto) {
+      setReleaseLocation(null);
+      setReleaseLocationIsAuto(false);
+    }
+    setPickerKey(k => k + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedAnimal?.id]);
-  const releasedAtFoundLocation =
-    !!foundLocation &&
-    !!releaseLocation &&
-    Math.abs(foundLocation.lat - releaseLocation.lat) < 0.0005 &&
-    Math.abs(foundLocation.lng - releaseLocation.lng) < 0.0005;
+  }, [isVic, selectedAnimal?.id]);
+
+  const useFoundLocation = async () => {
+    if (!selectedAnimal) return;
+    setFoundLookupFailed(false);
+    const c = savedFoundCoords(selectedAnimal);
+    let loc = c ? foundLocationFor(selectedAnimal, c.lat, c.lng) : null;
+    if (!loc && rescueText(selectedAnimal)) {
+      setLookingUpFound(true);
+      try {
+        const r = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=au&q=${encodeURIComponent(rescueText(selectedAnimal))}`
+        );
+        const hits = await r.json();
+        if (hits?.[0]) loc = foundLocationFor(selectedAnimal, parseFloat(hits[0].lat), parseFloat(hits[0].lon));
+      } catch {
+        /* handled below */
+      } finally {
+        setLookingUpFound(false);
+      }
+    }
+    if (!loc) {
+      setFoundLookupFailed(true);
+      return;
+    }
+    setReleaseLocation(loc);
+    setReleaseLocationIsAuto(true);
+    setReleasedWhereFound('yes');
+    setPickerKey(k => k + 1);
+  };
+
+  const onPickLocation = (loc: typeof releaseLocation) => {
+    setReleaseLocation(loc);
+    setReleaseLocationIsAuto(false);
+  };
 
   const validateForm = () => {
     const newErrors: typeof errors = {};
@@ -282,7 +308,7 @@ function NewReleaseChecklistForm() {
         // If we came from an animal detail page, complete the release process
         if (urlAnimalId) {
           // Update animal status to RELEASED and save release details including structured address
-          await fetch(`/api/animals/${urlAnimalId}`, {
+          const animalResponse = await fetch(`/api/animals/${urlAnimalId}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -295,15 +321,21 @@ function NewReleaseChecklistForm() {
               releaseSuburb: releaseLocation!.suburb || '',
               releasePostcode: releaseLocation!.postcode || '',
               releaseNotes: notes || 'Released after completing checklist',
-              ...(jurisdiction === 'VIC'
-                ? releasedAtFoundLocation
+              ...(isVic
+                ? releasedWhereFound === 'yes'
                   ? { outcome: 'Released alive at location found', vicFateCode: '80' }
                   : { outcome: 'Released alive, not at location found', vicFateCode: '81' }
                 : { outcome: 'Successfully released' }),
               outcomeDate: new Date(releaseDate)
             }),
           });
-          
+          if (!animalResponse.ok) {
+            toast.error(
+              "The checklist was saved, but the animal's release wasn't recorded. Open the animal and mark it as released, or try again."
+            );
+            return;
+          }
+
           // Create a release record to track in the timeline
           await fetch('/api/records', {
             method: 'POST',
@@ -384,7 +416,7 @@ function NewReleaseChecklistForm() {
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="animal">Animal *</Label>
-              <Select value={selectedAnimalId} onValueChange={setSelectedAnimalId}>
+              <Select value={selectedAnimalId} onValueChange={setSelectedAnimalId} disabled={!!urlAnimalId}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select an animal" />
                 </SelectTrigger>
@@ -442,16 +474,30 @@ function NewReleaseChecklistForm() {
 
             <div className="space-y-2">
               <Label>Release Location *</Label>
-              {foundLocation && (
-                <p className="text-sm text-muted-foreground">
-                  {releasedAtFoundLocation
-                    ? 'Set to where the animal was found. Move the pin if you release it somewhere else.'
-                    : 'Changed from where the animal was found.'}
-                </p>
+              {isVic && selectedAnimal && (
+                <div className="space-y-2">
+                  {releaseLocationIsAuto ? (
+                    <p className="text-sm text-muted-foreground">
+                      Set to where the animal was found. Move the pin if you release it somewhere else.
+                    </p>
+                  ) : (
+                    (savedFoundCoords(selectedAnimal) || rescueText(selectedAnimal)) && (
+                      <Button type="button" variant="outline" onClick={useFoundLocation} disabled={lookingUpFound}>
+                        <MapPin className="mr-2 h-4 w-4" />
+                        {lookingUpFound ? 'Finding it on the map…' : 'Use where it was found'}
+                      </Button>
+                    )
+                  )}
+                  {foundLookupFailed && (
+                    <p className="text-sm text-amber-700">
+                      Couldn&apos;t find the rescue address on the map. Please pick the release spot on the map.
+                    </p>
+                  )}
+                </div>
               )}
               <LocationPicker
                 key={pickerKey}
-                onLocationChange={setReleaseLocation}
+                onLocationChange={onPickLocation}
                 initialLocation={releaseLocation || undefined}
               />
               {errors.releaseLocation && (
@@ -473,7 +519,31 @@ function NewReleaseChecklistForm() {
               </Select>
             </div>
 
-            {complianceConfig.distanceRequirements.enforced && (
+            {isVic && (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Released where it was found? *</legend>
+                <div className="flex gap-3">
+                  {(['yes', 'no'] as const).map((v) => (
+                    <label key={v} className="flex items-center gap-2 rounded-md border px-4 py-2 text-base cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                      <input
+                        type="radio"
+                        name="releasedWhereFound"
+                        value={v}
+                        checked={releasedWhereFound === v}
+                        onChange={() => setReleasedWhereFound(v)}
+                        className="h-5 w-5 accent-primary"
+                      />
+                      {v === 'yes' ? 'Yes' : 'No, somewhere else'}
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  DEECA fate code {releasedWhereFound === 'yes' ? '80 (released alive at location found)' : '81 (released alive, not at location found)'}.
+                </p>
+              </fieldset>
+            )}
+
+            {!isVic && complianceConfig.distanceRequirements.enforced && (
               <div className="flex items-center space-x-2">
                 <Checkbox
                   id="within10km"
