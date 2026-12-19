@@ -56,6 +56,8 @@ export interface JurisdictionComplianceConfig extends JurisdictionConfig {
       roles: string[];
     };
   };
+  /** Fitness-for-release criteria shown on the release checklist (in the regulator's wording). */
+  fitnessCriteria?: { source: string; items: string[] };
 }
 
 // ACT Wildlife Code of Practice 2020 Compliance Rules
@@ -1040,6 +1042,26 @@ export const JURISDICTION_COMPLIANCE_CONFIGS: { [key: string]: JurisdictionCompl
           'Conservation Regulator Authorised Officer',
         ],
       },
+    },
+    // DEECA Wildlife Rehabilitator Authorisation Guide (June 2023) p.29-30, "How to
+    // comply" with Condition 21: "wildlife is ready for release when it:" ... The
+    // last item ("checked by a veterinarian/person experienced ... and been
+    // cleared") is recorded by the health clearance above, so it isn't repeated.
+    fitnessCriteria: {
+      source: 'DEECA Wildlife Rehabilitator Authorisation Guide (June 2023), p.29-30',
+      items: [
+        'Exhibits full recovery from the original injury or illness',
+        'Has no permanent physical impairment that may affect its chances of survival in the wild',
+        'Is able to tolerate outside conditions and its natural food sources',
+        'No longer requires medical care',
+        'Exhibits no signs of active disease',
+        'Has fur, plumage or waterproofing (where applicable) that is adequate for that species to survive',
+        'Has adequate vision to find and catch food and manoeuvre in a normal manner',
+        'Exhibits locomotive skills necessary for that species to survive',
+        'Exhibits normal behaviour responses (instinctual fear of humans and predators, able to forage and process food, find or construct shelter, mark its territory and move across the landscape with confidence)',
+        'Is of correct age for independent survival',
+        'Is of correct weight for that sex, species, age and season',
+      ],
     }
   },
   // National – no state-specific compliance rules but core platform features (release checklists) are enabled

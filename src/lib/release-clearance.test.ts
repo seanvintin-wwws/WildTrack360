@@ -24,3 +24,16 @@ describe('VIC release checklist: health clearance, not vet-only sign-off', () =>
     expect(getJurisdictionComplianceConfig('NSW').vetRequirements.signOffRequired).toBe(false);
   });
 });
+
+describe('VIC fitness-for-release criteria', () => {
+  it("uses DEECA's list from the authorisation guide, without repeating the health clearance item", () => {
+    const f = getJurisdictionComplianceConfig('VIC').fitnessCriteria;
+    expect(f?.items).toHaveLength(11);
+    expect(f?.items[0]).toBe('Exhibits full recovery from the original injury or illness');
+    expect(f?.items.at(-1)).toBe('Is of correct weight for that sex, species, age and season');
+    expect(f?.items.some((i) => /veterinarian/i.test(i))).toBe(false);
+  });
+  it('other jurisdictions keep their existing list', () => {
+    expect(getJurisdictionComplianceConfig('ACT').fitnessCriteria).toBeUndefined();
+  });
+});

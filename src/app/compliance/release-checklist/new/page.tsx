@@ -128,7 +128,8 @@ function NewReleaseChecklistForm() {
     loadAnimals();
   }, [organization, urlAnimalId]);
 
-  const fitnessOptions = [
+  const fitnessCriteria = complianceConfig.fitnessCriteria;
+  const fitnessOptions = fitnessCriteria?.items ?? [
     'Good body condition',
     'Normal behavior',
     'Adequate weight',
@@ -139,6 +140,9 @@ function NewReleaseChecklistForm() {
     'Appropriate fear response'
   ];
 
+  const allFitnessTicked = fitnessOptions.every(o => fitnessIndicators.includes(o));
+  const toggleAllFitness = () => setFitnessIndicators(allFitnessTicked ? [] : [...fitnessOptions]);
+
   const handleFitnessToggle = (indicator: string) => {
     setFitnessIndicators(prev => 
       prev.includes(indicator) 
@@ -146,6 +150,60 @@ function NewReleaseChecklistForm() {
         : [...prev, indicator]
     );
   };
+
+  // Default the release location to where the animal was found (DEECA Condition 21:
+  // release where found if suitable). Only fills an empty location; never
+  // overwrites one the carer picked. Uses the saved rescue coordinates, or looks
+  // up the rescue address if none were saved.
+  const [foundLocation, setFoundLocation] = useState<typeof releaseLocation>(null);
+  const [pickerKey, setPickerKey] = useState(0);
+  const selectedAnimal = animals.find(a => a.id === selectedAnimalId);
+  useEffect(() => {
+    if (!selectedAnimal || releaseLocation) return;
+    const a = selectedAnimal;
+    const text = a.rescueLocation || [a.rescueAddress, a.rescueSuburb, a.rescuePostcode].filter(Boolean).join(', ');
+    if (!text && !a.rescueCoordinates) return;
+    let cancelled = false;
+    (async () => {
+      let lat: number | undefined = a.rescueCoordinates?.lat;
+      let lng: number | undefined = a.rescueCoordinates?.lng;
+      if (!(Number.isFinite(lat) && Number.isFinite(lng)) && text) {
+        try {
+          const r = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=au&q=${encodeURIComponent(text)}`
+          );
+          const hits = await r.json();
+          if (hits?.[0]) {
+            lat = parseFloat(hits[0].lat);
+            lng = parseFloat(hits[0].lon);
+          }
+        } catch {
+          /* leave it for the carer to pick */
+        }
+      }
+      if (cancelled || !(Number.isFinite(lat) && Number.isFinite(lng))) return;
+      const loc = {
+        lat: lat as number,
+        lng: lng as number,
+        address: text,
+        streetAddress: a.rescueAddress || undefined,
+        suburb: a.rescueSuburb || undefined,
+        postcode: a.rescuePostcode || undefined,
+      };
+      setFoundLocation(loc);
+      setReleaseLocation(prev => prev ?? loc);
+      setPickerKey(k => k + 1);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedAnimal?.id]);
+  const releasedAtFoundLocation =
+    !!foundLocation &&
+    !!releaseLocation &&
+    Math.abs(foundLocation.lat - releaseLocation.lat) < 0.0005 &&
+    Math.abs(foundLocation.lng - releaseLocation.lng) < 0.0005;
 
   const validateForm = () => {
     const newErrors: typeof errors = {};
@@ -237,7 +295,11 @@ function NewReleaseChecklistForm() {
               releaseSuburb: releaseLocation!.suburb || '',
               releasePostcode: releaseLocation!.postcode || '',
               releaseNotes: notes || 'Released after completing checklist',
-              outcome: 'Successfully released',
+              ...(jurisdiction === 'VIC'
+                ? releasedAtFoundLocation
+                  ? { outcome: 'Released alive at location found', vicFateCode: '80' }
+                  : { outcome: 'Released alive, not at location found', vicFateCode: '81' }
+                : { outcome: 'Successfully released' }),
               outcomeDate: new Date(releaseDate)
             }),
           });
@@ -271,8 +333,6 @@ function NewReleaseChecklistForm() {
       setSaving(false);
     }
   };
-
-  const selectedAnimal = animals.find(animal => animal.id === selectedAnimalId);
 
   if (loading) {
     return (
@@ -382,7 +442,15 @@ function NewReleaseChecklistForm() {
 
             <div className="space-y-2">
               <Label>Release Location *</Label>
+              {foundLocation && (
+                <p className="text-sm text-muted-foreground">
+                  {releasedAtFoundLocation
+                    ? 'Set to where the animal was found. Move the pin if you release it somewhere else.'
+                    : 'Changed from where the animal was found.'}
+                </p>
+              )}
               <LocationPicker
+                key={pickerKey}
                 onLocationChange={setReleaseLocation}
                 initialLocation={releaseLocation || undefined}
               />
@@ -446,12 +514,20 @@ function NewReleaseChecklistForm() {
         {/* Fitness Assessment */}
         <Card>
           <CardHeader>
-            <CardTitle>Fitness Assessment</CardTitle>
+            <CardTitle>{fitnessCriteria ? 'Ready for release' : 'Fitness Assessment'}</CardTitle>
             <CardDescription>
-              Check all fitness indicators that apply
+              {fitnessCriteria
+                ? `DEECA says wildlife is ready for release when it meets these (${fitnessCriteria.source}). Tick those that apply.`
+                : 'Check all fitness indicators that apply'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            <div className="flex items-center space-x-2 rounded-md border bg-muted/40 p-3">
+              <Checkbox id="fitness-all" checked={allFitnessTicked} onCheckedChange={toggleAllFitness} />
+              <Label htmlFor="fitness-all" className="text-base font-medium">
+                Tick all
+              </Label>
+            </div>
             {fitnessOptions.map(option => (
               <div key={option} className="flex items-center space-x-2">
                 <Checkbox
