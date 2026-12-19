@@ -394,7 +394,7 @@ export function TransfersTab({
                     receivingPostcode: details.postcode,
                   }));
                 }}
-                placeholder="Start typing an address..."
+                placeholder="Type an address, then press Find"
               />
             </div>
 

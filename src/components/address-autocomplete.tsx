@@ -1,8 +1,14 @@
 "use client";
 
+// Address finder using OpenStreetMap (free). OpenStreetMap doesn't allow
+// search-as-you-type, so the carer types the address and presses Find (or Enter),
+// then picks the right match from the list.
+
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Input } from "@/components/ui/input";
-import { useGoogleMaps } from "@/components/google-maps-provider";
+import { Button } from "@/components/ui/button";
+import { Loader2, Search } from "lucide-react";
+import { searchAddress, type GeocodeResult } from "@/lib/geocode";
 
 export interface AddressDetails {
   formattedAddress: string;
@@ -21,30 +27,30 @@ interface AddressAutocompleteProps {
   disabled?: boolean;
 }
 
+export function toAddressDetails(r: GeocodeResult): AddressDetails {
+  return {
+    formattedAddress: r.formatted,
+    streetAddress: r.streetAddress,
+    suburb: r.suburb,
+    state: r.state,
+    postcode: r.postcode,
+    coordinates: { lat: r.lat, lng: r.lng },
+  };
+}
+
 export function AddressAutocomplete({
   value,
   onChange,
   onSelect,
-  placeholder = "Start typing an address...",
+  placeholder = "Type an address, then press Find",
   disabled = false,
 }: AddressAutocompleteProps) {
-  const [suggestions, setSuggestions] = useState<google.maps.places.AutocompletePrediction[]>([]);
+  const [results, setResults] = useState<GeocodeResult[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
-  const autocompleteService = useRef<google.maps.places.AutocompleteService | null>(null);
-  const placesService = useRef<google.maps.places.PlacesService | null>(null);
-  const placesDiv = useRef<HTMLDivElement | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
-
-  const { isLoaded } = useGoogleMaps();
-
-  useEffect(() => {
-    if (isLoaded && !autocompleteService.current) {
-      autocompleteService.current = new google.maps.places.AutocompleteService();
-      if (placesDiv.current) {
-        placesService.current = new google.maps.places.PlacesService(placesDiv.current);
-      }
-    }
-  }, [isLoaded]);
+  const searchSeq = useRef(0);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -57,101 +63,87 @@ export function AddressAutocomplete({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const searchAddress = useCallback((input: string) => {
-    if (!autocompleteService.current || input.length < 3) {
-      setSuggestions([]);
-      setShowDropdown(false);
+  const runSearch = useCallback(async () => {
+    const q = value.trim();
+    if (q.length < 3) {
+      setMessage("Type at least 3 letters of the address.");
       return;
     }
-    autocompleteService.current.getPlacePredictions(
-      { input, componentRestrictions: { country: "au" }, types: ["address"] },
-      (predictions) => {
-        const results = predictions || [];
-        setSuggestions(results);
-        setShowDropdown(results.length > 0);
-      }
-    );
-  }, []);
+    const seq = ++searchSeq.current;
+    setSearching(true);
+    setMessage(null);
+    try {
+      const found = await searchAddress(q);
+      if (seq !== searchSeq.current) return;
+      setResults(found);
+      setShowDropdown(found.length > 0);
+      if (found.length === 0) setMessage("No matches. Try adding the suburb or postcode.");
+    } catch {
+      if (seq !== searchSeq.current) return;
+      setMessage("The address search isn't working right now. Please type the address in by hand.");
+    } finally {
+      if (seq === searchSeq.current) setSearching(false);
+    }
+  }, [value]);
 
-  const selectAddress = useCallback(
-    (placeId: string) => {
-      if (!placesService.current) return;
-      placesService.current.getDetails(
-        { placeId, fields: ["address_components", "formatted_address", "geometry"] },
-        (place) => {
-          if (!place) return;
-          const components = place.address_components || [];
-
-          const streetNumber = components.find((c) => c.types.includes("street_number"))?.long_name || "";
-          const route = components.find((c) => c.types.includes("route"))?.long_name || "";
-          const suburb = components.find((c) => c.types.includes("locality"))?.long_name || "";
-          const state = components.find((c) => c.types.includes("administrative_area_level_1"))?.short_name || "";
-          const postcode = components.find((c) => c.types.includes("postal_code"))?.long_name || "";
-
-          const streetAddress = [streetNumber, route].filter(Boolean).join(" ");
-          const formattedAddress = place.formatted_address || "";
-
-          const details: AddressDetails = {
-            formattedAddress,
-            streetAddress,
-            suburb,
-            state,
-            postcode,
-          };
-
-          if (place.geometry?.location) {
-            details.coordinates = {
-              lat: place.geometry.location.lat(),
-              lng: place.geometry.location.lng(),
-            };
-          }
-
-          setShowDropdown(false);
-          setSuggestions([]);
-          onSelect(details);
-        }
-      );
+  const selectResult = useCallback(
+    (r: GeocodeResult) => {
+      setShowDropdown(false);
+      setResults([]);
+      onSelect(toAddressDetails(r));
     },
     [onSelect]
   );
 
   return (
     <div ref={wrapperRef} className="relative">
-      <div ref={placesDiv} className="hidden" />
-      <Input
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-          searchAddress(e.target.value);
-        }}
-        onFocus={() => {
-          if (suggestions.length > 0) setShowDropdown(true);
-        }}
-        placeholder={placeholder}
-        autoComplete="off"
-        autoCorrect="off"
-        spellCheck={false}
-        data-form-type="other"
-        data-lpignore="true"
-        name="address-lookup-field"
-        disabled={disabled}
-      />
-      {showDropdown && suggestions.length > 0 && (
+      <div className="flex gap-2">
+        <Input
+          value={value}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setMessage(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault(); // find the address, don't submit the whole form
+              runSearch();
+            }
+          }}
+          onFocus={() => {
+            if (results.length > 0) setShowDropdown(true);
+          }}
+          placeholder={placeholder}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          data-form-type="other"
+          data-lpignore="true"
+          name="address-lookup-field"
+          disabled={disabled}
+        />
+        <Button type="button" variant="outline" onClick={runSearch} disabled={disabled || searching}>
+          {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+          <span className="ml-1">Find</span>
+        </Button>
+      </div>
+      {message && <p className="mt-1 text-xs text-muted-foreground">{message}</p>}
+      {showDropdown && results.length > 0 && (
         <div className="absolute z-[9999] mt-1 w-full rounded-md border bg-popover shadow-lg">
           <div className="max-h-60 overflow-y-auto">
-            {suggestions.map((prediction) => (
+            {results.map((r, i) => (
               <button
-                key={prediction.place_id}
+                key={`${r.lat},${r.lng},${i}`}
                 type="button"
                 className="w-full px-3 py-2 text-sm text-left hover:bg-accent transition-colors border-b last:border-b-0"
-                onClick={() => selectAddress(prediction.place_id)}
+                onClick={() => selectResult(r)}
               >
-                {prediction.description}
+                {r.formatted}
               </button>
             ))}
           </div>
           <div className="px-3 py-1 text-[10px] text-muted-foreground text-right border-t">
-            Powered by Google
+            Addresses © OpenStreetMap contributors
           </div>
         </div>
       )}

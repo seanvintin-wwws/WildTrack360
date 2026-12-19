@@ -857,7 +857,7 @@ export function PeopleManagement() {
                     setEditPostcode(details.postcode);
                     setEditAddressSearch(details.formattedAddress);
                   }}
-                  placeholder="Start typing an address..."
+                  placeholder="Type an address, then press Find"
                 />
               </div>
               <div className="space-y-2">
