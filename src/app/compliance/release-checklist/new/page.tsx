@@ -183,6 +183,8 @@ function NewReleaseChecklistForm() {
   // Where the animal was found (saved coordinates or a looked-up address), used
   // to tell whether a moved pin is still "where it was found".
   const foundRef = useRef<{ lat: number; lng: number } | null>(null);
+  // The last spot the carer picked on the map (a ref, so late callbacks see it).
+  const lastPinRef = useRef<{ lat: number; lng: number } | null>(null);
 
   const rescueText = (a: any) =>
     a?.rescueLocation || [a?.rescueAddress, a?.rescueSuburb, a?.rescuePostcode].filter(Boolean).join(', ');
@@ -206,6 +208,7 @@ function NewReleaseChecklistForm() {
     // A different animal: never carry the previous animal's spot across.
     const c = savedFoundCoords(selectedAnimal);
     foundRef.current = c;
+    lastPinRef.current = null;
     if (c) {
       setReleaseLocation(foundLocationFor(selectedAnimal, c.lat, c.lng));
       setReleaseLocationIsAuto(true);
@@ -247,6 +250,7 @@ function NewReleaseChecklistForm() {
       return;
     }
     foundRef.current = { lat: loc.lat, lng: loc.lng };
+    lastPinRef.current = null;
     setReleaseLocation(loc);
     setReleaseLocationIsAuto(true);
     setReleasedWhereFound('yes');
@@ -258,11 +262,16 @@ function NewReleaseChecklistForm() {
     // Ignore a late answer from a map that has since been replaced.
     if (fromPickerKey !== pickerKeyRef.current) return;
     lookupSeq.current += 1; // the carer's own pick wins over any lookup still running
+    // The map reports a pin twice: straight away, then again with its address.
+    // Only a new spot resets the answer, so a Yes/No the carer chose in between stays.
+    const prev = lastPinRef.current;
+    const samePin = !!prev && !!loc && prev.lat === loc.lat && prev.lng === loc.lng;
+    lastPinRef.current = loc ? { lat: loc.lat, lng: loc.lng } : null;
     setReleaseLocation(loc);
     setReleaseLocationIsAuto(false);
     // Pin within 100 m of where it was found: fate 80. Anywhere else: fate 81.
     // The carer can still change the answer by hand afterwards.
-    if (isVic && loc) {
+    if (isVic && loc && !samePin) {
       const found = foundRef.current;
       setReleasedWhereFound(found && distanceMetres(found, loc) <= 100 ? 'yes' : 'no');
     }
@@ -314,7 +323,9 @@ function NewReleaseChecklistForm() {
   };
 
   const handleSave = async () => {
-    if (!validateForm()) {
+    // A retry finishes the release from the saved checklist, so the live fields
+    // don't need checking again (only the first save checks them).
+    if (!savedRelease.current && !validateForm()) {
       return;
     }
 

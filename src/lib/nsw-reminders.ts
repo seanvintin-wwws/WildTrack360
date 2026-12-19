@@ -4,6 +4,7 @@ import { clerkClient } from '@/lib/clerk-server';
 import type { Animal, OrgRole } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getServerJurisdiction } from '@/lib/server-config';
+import { normalizeJurisdiction } from '@/lib/jurisdiction';
 import { sendAdminNotification } from '@/lib/email/admin-notifications';
 import type { NSWReminderBannerData, NSWReminderKey } from '@/lib/nsw-reminder-types';
 
@@ -346,7 +347,7 @@ export async function sendDueNSWReminderNotifications(now: Date = new Date()) {
       continue;
     }
 
-    const jurisdiction = org?.publicMetadata?.jurisdiction;
+    const jurisdiction = normalizeJurisdiction(org?.publicMetadata?.jurisdiction);
 
     if (jurisdiction !== 'NSW') {
       results.push({ orgId: row.orgId, status: 'skipped', reason: 'non-nsw' });
