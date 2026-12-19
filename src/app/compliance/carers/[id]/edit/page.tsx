@@ -412,7 +412,7 @@ export default function EditCarerPage({ params }: EditCarerPageProps) {
                   setPostcode(details.postcode);
                   setAddressSearch(details.formattedAddress);
                 }}
-                placeholder="Start typing an address..."
+                placeholder="Type an address, then press Find"
               />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

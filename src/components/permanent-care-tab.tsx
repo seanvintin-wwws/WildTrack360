@@ -592,7 +592,7 @@ export function PermanentCareTab({
                     facilityPostcode: details.postcode,
                   }));
                 }}
-                placeholder="Start typing a facility address..."
+                placeholder="Type the facility address, then press Find"
               />
             </div>
 

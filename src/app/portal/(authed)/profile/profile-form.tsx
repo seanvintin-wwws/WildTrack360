@@ -93,7 +93,7 @@ export function ProfileForm({ initial }: { initial: ProfileValue }) {
               set('postcode', details.postcode);
               setAddressSearch(details.formattedAddress);
             }}
-            placeholder="Start typing an address..."
+            placeholder="Type an address, then press Find"
           />
           <Input
             placeholder="Address line 1"
