@@ -37,3 +37,36 @@ describe('VIC fitness-for-release criteria', () => {
     expect(getJurisdictionComplianceConfig('ACT').fitnessCriteria).toBeUndefined();
   });
 });
+
+import { createReleaseChecklistContract } from '@/app/api/release-checklists/openapi';
+import { CLEARANCE_ROLES } from './release-clearance';
+
+describe('release checklist API: sign-off values', () => {
+  const body = createReleaseChecklistContract.request!.body!;
+  const base = { releaseDate: '2026-12-18', animalId: 'a1', releaseLocation: 'Mount Macedon', releaseType: 'HARD' };
+  const ok = (vetSignOff: unknown) => body.safeParse({ ...base, vetSignOff }).success;
+
+  it('accepts a VIC health clearance with a DEECA role, name and date', () => {
+    for (const role of CLEARANCE_ROLES) expect(ok({ clearedBy: role, name: 'Sean Vintin', date: '2026-12-18' })).toBe(true);
+  });
+  it('accepts an older vet sign-off, a legacy true/false, and no sign-off', () => {
+    expect(ok({ name: 'Dr Vet', signature: 'DV', date: '2026-12-18' })).toBe(true);
+    expect(ok(true)).toBe(true);
+    expect(ok(false)).toBe(true);
+    expect(ok(null)).toBe(true);
+    expect(body.safeParse(base).success).toBe(true);
+  });
+  it('rejects a clearance with an unknown role, or without a name or date', () => {
+    expect(ok({ clearedBy: 'My neighbour', name: 'X', date: '2026-12-18' })).toBe(false);
+    expect(ok({ clearedBy: 'Experienced rehabilitator', name: ' ', date: '2026-12-18' })).toBe(false);
+    expect(ok({ clearedBy: 'Experienced rehabilitator', name: 'Sean Vintin' })).toBe(false);
+  });
+  it('rejects non-text values that could break the checklist pages', () => {
+    expect(ok({ clearedBy: { role: 'Experienced rehabilitator' }, name: 'X', date: 'Y' })).toBe(false);
+    expect(ok({ name: ['a'] })).toBe(false);
+    expect(ok({ name: 'X', somethingElse: 1 })).toBe(false);
+  });
+  it('the checklist offers exactly the roles the API accepts', () => {
+    expect(getJurisdictionComplianceConfig('VIC').vetRequirements.clearance?.roles).toEqual([...CLEARANCE_ROLES]);
+  });
+});

@@ -1,5 +1,6 @@
 import { z } from '@/lib/openapi/registry';
 import { defineContract } from '@/lib/openapi/contract';
+import { CLEARANCE_ROLES } from '@/lib/release-clearance';
 
 const isoDate = () => z.string().openapi({ format: 'date-time' });
 
@@ -13,7 +14,10 @@ export const ReleaseChecklistSchema = z
     within10km: z.boolean(),
     releaseType: z.string().nullable(),
     fitnessIndicators: z.unknown(),
-    vetSignOff: z.record(z.string(), z.unknown()).nullable().describe("Health clearance (VIC: clearedBy, name, date) or vet sign-off (name, signature, date)"),
+    vetSignOff: z
+      .union([z.boolean(), z.record(z.string(), z.unknown())])
+      .nullable()
+      .describe('Health clearance (VIC: clearedBy, name, date), vet sign-off (name, signature, date) or a legacy boolean'),
     photos: z.unknown().nullable(),
     completed: z.boolean(),
     notes: z.string().nullable(),
@@ -24,6 +28,28 @@ export const ReleaseChecklistSchema = z
   })
   .openapi('ReleaseChecklist');
 
+/**
+ * Sign-off details: plain text fields only (the pages show them as text). A
+ * health clearance (has `clearedBy`) must name a DEECA role, a person and a date.
+ */
+const VetSignOffInputSchema = z
+  .object({
+    clearedBy: z.string().optional(),
+    name: z.string().optional(),
+    date: z.string().optional(),
+    signature: z.string().optional(),
+    license: z.string().optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.clearedBy === undefined) return;
+    if (!(CLEARANCE_ROLES as readonly string[]).includes(v.clearedBy)) {
+      ctx.addIssue({ code: 'custom', path: ['clearedBy'], message: 'Choose who cleared the animal' });
+    }
+    if (!v.name?.trim()) ctx.addIssue({ code: 'custom', path: ['name'], message: 'Name is required' });
+    if (!v.date?.trim()) ctx.addIssue({ code: 'custom', path: ['date'], message: 'Date is required' });
+  });
+
 const ReleaseChecklistCreateSchema = z
   .object({
     releaseDate: z.string().min(1),
@@ -33,7 +59,7 @@ const ReleaseChecklistCreateSchema = z
     within10km: z.boolean().optional(),
     releaseType: z.enum(['HARD', 'SOFT', 'PASSIVE']),
     fitnessIndicators: z.unknown().optional(),
-    vetSignOff: z.record(z.string(), z.unknown()).nullable().optional(),
+    vetSignOff: z.union([z.boolean(), VetSignOffInputSchema]).nullable().optional(),
     photos: z.unknown().optional(),
     completed: z.boolean().optional(),
     notes: z.string().nullable().optional(),
