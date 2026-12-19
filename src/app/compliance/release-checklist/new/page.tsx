@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { useOrganization, useUser } from '@/lib/clerk-client';
 import { getCurrentJurisdiction } from '@/lib/config';
 import { getJurisdictionComplianceConfig, isFormRequired } from '@/lib/compliance-rules';
 import { LocationPicker } from '@/components/location-picker';
+import { distanceMetres } from '@/lib/release-clearance';
 import LocationMap from '@/components/location-map';
 import { toast } from '@/lib/toast';
 
@@ -43,6 +44,8 @@ function NewReleaseChecklistForm() {
 
   // Form state with validation
   const [selectedAnimalId, setSelectedAnimalId] = useState<string>(urlAnimalId || '');
+  const selectedAnimalIdRef = useRef(selectedAnimalId);
+  selectedAnimalIdRef.current = selectedAnimalId;
   const [releaseDate, setReleaseDate] = useState<string>('');
   const [releaseLocation, setReleaseLocation] = useState<{
     lat: number;
@@ -164,6 +167,11 @@ function NewReleaseChecklistForm() {
   const [foundLookupFailed, setFoundLookupFailed] = useState(false);
   // VIC: whether the animal was released where it was found (DEECA fate 80 or 81).
   const [releasedWhereFound, setReleasedWhereFound] = useState<'yes' | 'no'>('yes');
+  // Guards against a late map result landing on the wrong animal or picker.
+  const lookupSeq = useRef(0);
+  const pickerKeyRef = useRef(0);
+  // Once the checklist is saved, a retry only finishes the animal's release.
+  const savedChecklistId = useRef<string | null>(null);
 
   const rescueText = (a: any) =>
     a?.rescueLocation || [a?.rescueAddress, a?.rescueSuburb, a?.rescuePostcode].filter(Boolean).join(', ');
@@ -182,6 +190,7 @@ function NewReleaseChecklistForm() {
 
   useEffect(() => {
     setFoundLookupFailed(false);
+    lookupSeq.current += 1; // a different animal: ignore any lookup still running
     if (!isVic || !selectedAnimal) return;
     // Keep a location the carer chose; replace one we filled in automatically.
     if (releaseLocation && !releaseLocationIsAuto) return;
@@ -193,13 +202,16 @@ function NewReleaseChecklistForm() {
       setReleaseLocation(null);
       setReleaseLocationIsAuto(false);
     }
-    setPickerKey(k => k + 1);
+    pickerKeyRef.current += 1;
+    setPickerKey(pickerKeyRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isVic, selectedAnimal?.id]);
 
   const useFoundLocation = async () => {
     if (!selectedAnimal) return;
     setFoundLookupFailed(false);
+    const seq = ++lookupSeq.current;
+    const animalId = selectedAnimal.id;
     const c = savedFoundCoords(selectedAnimal);
     let loc = c ? foundLocationFor(selectedAnimal, c.lat, c.lng) : null;
     if (!loc && rescueText(selectedAnimal)) {
@@ -216,6 +228,8 @@ function NewReleaseChecklistForm() {
         setLookingUpFound(false);
       }
     }
+    // The carer changed animal or picked a spot while we were looking it up.
+    if (seq !== lookupSeq.current || animalId !== selectedAnimalIdRef.current) return;
     if (!loc) {
       setFoundLookupFailed(true);
       return;
@@ -223,12 +237,22 @@ function NewReleaseChecklistForm() {
     setReleaseLocation(loc);
     setReleaseLocationIsAuto(true);
     setReleasedWhereFound('yes');
-    setPickerKey(k => k + 1);
+    pickerKeyRef.current += 1;
+    setPickerKey(pickerKeyRef.current);
   };
 
-  const onPickLocation = (loc: typeof releaseLocation) => {
+  const onPickLocation = (loc: typeof releaseLocation, fromPickerKey: number) => {
+    // Ignore a late answer from a map that has since been replaced.
+    if (fromPickerKey !== pickerKeyRef.current) return;
+    lookupSeq.current += 1; // the carer's own pick wins over any lookup still running
     setReleaseLocation(loc);
     setReleaseLocationIsAuto(false);
+    // Moving the pin away from where it was found means fate 81, not 80.
+    if (isVic && loc) {
+      const c = savedFoundCoords(selectedAnimal);
+      const near = c ? distanceMetres(c, loc) <= 100 : false;
+      if (!near) setReleasedWhereFound('no');
+    }
   };
 
   const validateForm = () => {
@@ -298,13 +322,22 @@ function NewReleaseChecklistForm() {
             : null,
         notes,
       };
-      const response = await fetch('/api/release-checklists', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      
-      if (response.ok) {
+      // If an earlier attempt saved the checklist but not the animal, don't save it twice.
+      let checklistOk = !!savedChecklistId.current;
+      if (!checklistOk) {
+        const response = await fetch('/api/release-checklists', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (response.ok) {
+          const saved = await response.json().catch(() => null);
+          savedChecklistId.current = saved?.id ?? 'saved';
+          checklistOk = true;
+        }
+      }
+
+      if (checklistOk) {
         // If we came from an animal detail page, complete the release process
         if (urlAnimalId) {
           // Update animal status to RELEASED and save release details including structured address
@@ -331,7 +364,7 @@ function NewReleaseChecklistForm() {
           });
           if (!animalResponse.ok) {
             toast.error(
-              "The checklist was saved, but the animal's release wasn't recorded. Open the animal and mark it as released, or try again."
+              "The checklist was saved, but the animal's release wasn't recorded. Press save again to finish it (the checklist won't be saved twice)."
             );
             return;
           }
@@ -497,7 +530,7 @@ function NewReleaseChecklistForm() {
               )}
               <LocationPicker
                 key={pickerKey}
-                onLocationChange={onPickLocation}
+                onLocationChange={(loc) => onPickLocation(loc, pickerKey)}
                 initialLocation={releaseLocation || undefined}
               />
               {errors.releaseLocation && (
@@ -519,7 +552,9 @@ function NewReleaseChecklistForm() {
               </Select>
             </div>
 
-            {isVic && (
+            {/* Only asked when the checklist completes the animal's release (opened
+                from the animal's page): that is when the fate code is recorded. */}
+            {isVic && urlAnimalId && (
               <fieldset className="space-y-2">
                 <legend className="text-sm font-medium">Released where it was found? *</legend>
                 <div className="flex gap-3">

@@ -98,6 +98,12 @@ export function LocationPicker({ onLocationChange, initialLocation }: LocationPi
           postcode,
           state
         });
+      } else {
+        // No address found for this spot: still report the pin so the form
+        // never keeps an older location the carer has moved away from.
+        const fallbackAddress = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+        setAddress(fallbackAddress);
+        onLocationChange({ lat, lng, address: fallbackAddress, streetAddress: '', suburb: '', postcode: '', state: '' });
       }
     } catch (error) {
       console.error('Geocoding error:', error);
