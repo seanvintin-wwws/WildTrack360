@@ -31,6 +31,8 @@ export function LocationPicker({ onLocationChange, initialLocation }: LocationPi
   const [isLoading, setIsLoading] = useState(false);
   const [locationSelected, setLocationSelected] = useState<boolean>(!!initialLocation);
   const hasAutoLocated = useRef(false);
+  // Only the newest pin's address lookup may update the form.
+  const geocodeSeq = useRef(0);
 
   // When geolocation resolves and no initial location was provided, update the map center
   useEffect(() => {
@@ -56,12 +58,20 @@ export function LocationPicker({ onLocationChange, initialLocation }: LocationPi
   };
 
   const reverseGeocode = async (lat: number, lng: number) => {
+    const seq = ++geocodeSeq.current;
+    const isLatest = () => seq === geocodeSeq.current;
+    // Report the pin straight away (coordinates as the address), so the form
+    // never holds an older spot while the address is being looked up.
+    const fallbackNow = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    setAddress(fallbackNow);
+    onLocationChange({ lat, lng, address: fallbackNow, streetAddress: '', suburb: '', postcode: '', state: '' });
     try {
       const response = await fetch(
         `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`
       );
       const data = await response.json();
       
+      if (!isLatest()) return;
       if (data.display_name) {
         const newAddress = data.display_name;
         setAddress(newAddress);
@@ -98,14 +108,10 @@ export function LocationPicker({ onLocationChange, initialLocation }: LocationPi
           postcode,
           state
         });
-      } else {
-        // No address found for this spot: still report the pin so the form
-        // never keeps an older location the carer has moved away from.
-        const fallbackAddress = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-        setAddress(fallbackAddress);
-        onLocationChange({ lat, lng, address: fallbackAddress, streetAddress: '', suburb: '', postcode: '', state: '' });
       }
+      // No address found: the coordinates reported above stand.
     } catch (error) {
+      if (!isLatest()) return;
       console.error('Geocoding error:', error);
       const fallbackAddress = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
       setAddress(fallbackAddress);

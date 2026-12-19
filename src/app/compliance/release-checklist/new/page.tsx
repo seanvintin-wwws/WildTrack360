@@ -171,7 +171,18 @@ function NewReleaseChecklistForm() {
   const lookupSeq = useRef(0);
   const pickerKeyRef = useRef(0);
   // Once the checklist is saved, a retry only finishes the animal's release.
-  const savedChecklistId = useRef<string | null>(null);
+  // Once the checklist is saved, a retry reuses exactly what was saved (so the
+  // checklist and the animal's record can't disagree) and skips finished steps.
+  const savedRelease = useRef<null | {
+    loc: NonNullable<typeof releaseLocation>;
+    releaseDate: string;
+    releasedWhereFound: 'yes' | 'no';
+    notes: string;
+    animalDone: boolean;
+  }>(null);
+  // Where the animal was found (saved coordinates or a looked-up address), used
+  // to tell whether a moved pin is still "where it was found".
+  const foundRef = useRef<{ lat: number; lng: number } | null>(null);
 
   const rescueText = (a: any) =>
     a?.rescueLocation || [a?.rescueAddress, a?.rescueSuburb, a?.rescuePostcode].filter(Boolean).join(', ');
@@ -192,16 +203,17 @@ function NewReleaseChecklistForm() {
     setFoundLookupFailed(false);
     lookupSeq.current += 1; // a different animal: ignore any lookup still running
     if (!isVic || !selectedAnimal) return;
-    // Keep a location the carer chose; replace one we filled in automatically.
-    if (releaseLocation && !releaseLocationIsAuto) return;
+    // A different animal: never carry the previous animal's spot across.
     const c = savedFoundCoords(selectedAnimal);
+    foundRef.current = c;
     if (c) {
       setReleaseLocation(foundLocationFor(selectedAnimal, c.lat, c.lng));
       setReleaseLocationIsAuto(true);
-    } else if (releaseLocationIsAuto) {
+    } else {
       setReleaseLocation(null);
       setReleaseLocationIsAuto(false);
     }
+    setReleasedWhereFound('yes');
     pickerKeyRef.current += 1;
     setPickerKey(pickerKeyRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -234,6 +246,7 @@ function NewReleaseChecklistForm() {
       setFoundLookupFailed(true);
       return;
     }
+    foundRef.current = { lat: loc.lat, lng: loc.lng };
     setReleaseLocation(loc);
     setReleaseLocationIsAuto(true);
     setReleasedWhereFound('yes');
@@ -247,11 +260,11 @@ function NewReleaseChecklistForm() {
     lookupSeq.current += 1; // the carer's own pick wins over any lookup still running
     setReleaseLocation(loc);
     setReleaseLocationIsAuto(false);
-    // Moving the pin away from where it was found means fate 81, not 80.
+    // Pin within 100 m of where it was found: fate 80. Anywhere else: fate 81.
+    // The carer can still change the answer by hand afterwards.
     if (isVic && loc) {
-      const c = savedFoundCoords(selectedAnimal);
-      const near = c ? distanceMetres(c, loc) <= 100 : false;
-      if (!near) setReleasedWhereFound('no');
+      const found = foundRef.current;
+      setReleasedWhereFound(found && distanceMetres(found, loc) <= 100 ? 'yes' : 'no');
     }
   };
 
@@ -322,8 +335,9 @@ function NewReleaseChecklistForm() {
             : null,
         notes,
       };
-      // If an earlier attempt saved the checklist but not the animal, don't save it twice.
-      let checklistOk = !!savedChecklistId.current;
+      // If an earlier attempt saved the checklist but not the animal, don't save
+      // it twice, and finish the release with exactly what was saved.
+      let checklistOk = !!savedRelease.current;
       if (!checklistOk) {
         const response = await fetch('/api/release-checklists', {
           method: 'POST',
@@ -331,17 +345,27 @@ function NewReleaseChecklistForm() {
           body: JSON.stringify(body),
         });
         if (response.ok) {
-          const saved = await response.json().catch(() => null);
-          savedChecklistId.current = saved?.id ?? 'saved';
+          savedRelease.current = {
+            loc: releaseLocation!,
+            releaseDate,
+            releasedWhereFound,
+            notes,
+            animalDone: false,
+          };
           checklistOk = true;
         }
       }
 
       if (checklistOk) {
+        const saved = savedRelease.current!;
         // If we came from an animal detail page, complete the release process
         if (urlAnimalId) {
+          const releaseLocation = saved.loc;
+          const releaseDate = saved.releaseDate;
+          const releasedWhereFound = saved.releasedWhereFound;
+          const notes = saved.notes;
           // Update animal status to RELEASED and save release details including structured address
-          const animalResponse = await fetch(`/api/animals/${urlAnimalId}`, {
+          const animalResponse = saved.animalDone ? { ok: true } : await fetch(`/api/animals/${urlAnimalId}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -364,10 +388,11 @@ function NewReleaseChecklistForm() {
           });
           if (!animalResponse.ok) {
             toast.error(
-              "The checklist was saved, but the animal's release wasn't recorded. Press save again to finish it (the checklist won't be saved twice)."
+              "The checklist was saved, but the animal's release wasn't recorded. Press save again to finish it with the details already saved (the checklist won't be saved twice)."
             );
             return;
           }
+          saved.animalDone = true;
 
           // Create a release record to track in the timeline
           await fetch('/api/records', {
