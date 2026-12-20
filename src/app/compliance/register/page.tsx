@@ -15,6 +15,10 @@ import { getCurrentJurisdiction, getJurisdictionConfig } from '@/lib/config';
 import { AddAnimalDialog } from '@/components/add-animal-dialog';
 import { useRouter } from 'next/navigation';
 
+// Victorian date (dd/mm/yyyy), whatever the viewer's computer is set to
+const vicDate = (d: string | Date) =>
+  new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(d));
+
 export default function WildlifeRegisterPage() {
   const jurisdiction = getCurrentJurisdiction();
   const config = getJurisdictionConfig();
@@ -138,13 +142,13 @@ export default function WildlifeRegisterPage() {
               const csvContent = [
                  ['Animal ID', 'Name', 'Species', 'Sex', 'Age Class', 'Rescue Location', 'Rescue Date', 'Carer', 'Status'],
                 ...animals.map((animal: any) => [
-                  animal.id,
+                  animal.orgAnimalId || '',
                   animal.name,
                   animal.species,
                   animal.sex || '',
                   animal.ageClass || '',
                   animal.rescueLocation,
-                  new Date(animal.dateFound).toISOString().split('T')[0],
+                  vicDate(animal.dateFound),
                   carerOptions.find((c: any) => c.value === animal.carerId)?.label || '',
                   animal.status
                 ])
@@ -183,7 +187,7 @@ export default function WildlifeRegisterPage() {
               yPosition += 15;
               doc.setFontSize(12);
               doc.setFont('helvetica', 'normal');
-              doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+              doc.text(`Generated: ${vicDate(new Date())}`, pageWidth / 2, yPosition, { align: 'center' });
               
               yPosition += 20;
               
@@ -242,7 +246,7 @@ export default function WildlifeRegisterPage() {
                 
                 xPos = margin;
                 doc.setFont('helvetica', 'normal');
-                doc.text(animal.id, xPos, yPosition);
+                doc.text(animal.orgAnimalId || '-', xPos, yPosition);
                 xPos += colWidths[0];
                 doc.text(animal.name, xPos, yPosition);
                 xPos += colWidths[1];
@@ -254,7 +258,7 @@ export default function WildlifeRegisterPage() {
                 xPos += colWidths[4];
                 doc.text(String(animal.rescueLocation || '').substring(0, 20), xPos, yPosition);
                 xPos += colWidths[5];
-                doc.text(new Date(animal.dateFound).toISOString().split('T')[0], xPos, yPosition);
+                doc.text(vicDate(animal.dateFound), xPos, yPosition);
                 xPos += colWidths[6];
                 doc.text(String(carerOptions.find((c: any) => c.value === animal.carerId)?.label || ''), xPos, yPosition);
                 xPos += colWidths[7];
@@ -418,7 +422,7 @@ export default function WildlifeRegisterPage() {
               {animals.map((animal: any) => (
                 <TableRow key={animal.id}>
                   <TableCell className="font-mono text-sm">
-                    {animal.id.substring(0, 8)}
+                    {animal.orgAnimalId || '—'}
                   </TableCell>
                   <TableCell className="font-medium">{animal.name}</TableCell>
                   <TableCell>{animal.species}</TableCell>
@@ -435,7 +439,7 @@ export default function WildlifeRegisterPage() {
                   <TableCell className="max-w-[200px] truncate">
                     {animal.rescueLocation}
                   </TableCell>
-                  <TableCell>{new Date(animal.dateFound).toLocaleDateString()}</TableCell>
+                  <TableCell>{vicDate(animal.dateFound)}</TableCell>
                   <TableCell>{carerOptions.find((c: any) => c.value === animal.carerId)?.label || ''}</TableCell>
                   <TableCell>
                     <Badge 
