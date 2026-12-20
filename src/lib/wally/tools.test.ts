@@ -80,6 +80,18 @@ describe('buildWallyTools', () => {
     expect((createAnimal as ReturnType<typeof vi.fn>).mock.calls[0][0].carerId).toBe('user_1');
   });
 
+  it('refuses a carer adding an animal with a final status', async () => {
+    const { createAnimal } = await import('@/lib/database');
+    const tools = buildWallyTools(contextFor('CARER'));
+    const result = await getTool(tools, 'create_animal').execute({
+      name: 'Skippy',
+      species: 'Eastern Grey Kangaroo',
+      status: 'RELEASED',
+    });
+    expect(result).toEqual({ error: 'A new animal can only be added as Admitted or In care' });
+    expect(createAnimal).not.toHaveBeenCalled();
+  });
+
   it("limits a carer's training-record list to their own", async () => {
     const tools = buildWallyTools(contextFor('CARER'));
     await getTool(tools, 'list_training_records').execute({ carerEmail: 'other@example.com' });

@@ -73,11 +73,14 @@ async function ensureCarerProfile(db: any, carerId: unknown, orgId: string): Pro
 		throw new Error('Carer is not a member of this organisation');
 	}
 	// Upsert, so two saves assigning the same new carer at once both succeed.
-	await db.carerProfile.upsert({
+	const profile = await db.carerProfile.upsert({
 		where: { id: carerId },
 		create: { id: carerId, clerkOrganizationId: orgId, specialties: [] },
 		update: {},
 	});
+	// Another organisation may have created this person's profile between the
+	// check above and the upsert. Never link to a profile owned elsewhere.
+	if (profile.clerkOrganizationId !== orgId) throw new Error('Carer is not a member of this organisation');
 }
 
 export async function createAnimal(animalData: any, client?: any): Promise<Animal> {
