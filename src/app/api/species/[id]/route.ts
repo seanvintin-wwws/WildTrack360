@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { adminOnly } from '@/lib/coordinator-only'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/clerk-server'
 import { logAudit } from '@/lib/audit'
@@ -22,6 +23,8 @@ export const PATCH = route(updateSpeciesByIdContract, async ({ params, body }) =
   const { id } = params
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await adminOnly(userId, orgId)
+  if (denied) return denied
   try {
     const existing = await prisma.species.findFirst({ where: { id, clerkOrganizationId: orgId } })
     if (!existing) return NextResponse.json({ error: 'Species not found or access denied' }, { status: 404 })
@@ -38,6 +41,8 @@ export const DELETE = route(deleteSpeciesByIdContract, async ({ params }) => {
   const { id } = params
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await adminOnly(userId, orgId)
+  if (denied) return denied
   try {
     const existing = await prisma.species.findFirst({ where: { id, clerkOrganizationId: orgId } })
     if (!existing) return NextResponse.json({ error: 'Species not found or access denied' }, { status: 404 })

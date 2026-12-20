@@ -15,3 +15,10 @@ export async function coordinatorOnly(userId: string, orgId: string): Promise<Ne
   if (hasPermission(role, 'carer:view_workload')) return null;
   return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 }
+
+/** For API routes behind admin-only screens (species list, equipment). */
+export async function adminOnly(userId: string, orgId: string): Promise<NextResponse | null> {
+  const role = await getUserRole(userId, orgId);
+  if (hasPermission(role, 'settings:manage')) return null;
+  return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+}

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { adminOnly } from '@/lib/coordinator-only'
 import { auth } from '@/lib/clerk-server'
 import { prisma } from '@/lib/prisma'
 import { speciesSeedData } from '../../../../../prisma/species-seed-data'
@@ -10,6 +11,8 @@ export const POST = route(seedSpeciesContract, async () => {
   const { userId, orgId } = await auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+  const denied = await adminOnly(userId, orgId)
+  if (denied) return denied
   try {
     const existing = await prisma.species.findMany({ where: { clerkOrganizationId: orgId }, select: { name: true } })
     const existingNames = new Set(existing.map(s => s.name.toLowerCase()))

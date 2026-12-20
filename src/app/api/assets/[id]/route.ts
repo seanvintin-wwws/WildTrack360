@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { adminOnly } from '@/lib/coordinator-only'
 import { auth } from '@/lib/clerk-server'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
@@ -24,6 +25,8 @@ export const PATCH = route(updateAssetContract, async ({ params, body }) => {
 	const { id } = params
 	const { userId, orgId } = await auth()
 	if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+	const denied = await adminOnly(userId, orgId)
+	if (denied) return denied
 	try {
 		const safeFields = pickAssetFields(body)
 		const result = await prisma.asset.updateMany({
@@ -43,6 +46,8 @@ export const DELETE = route(deleteAssetContract, async ({ params }) => {
 	const { id } = params
 	const { userId, orgId } = await auth()
 	if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+	const denied = await adminOnly(userId, orgId)
+	if (denied) return denied
 	try {
 		const result = await prisma.asset.deleteMany({
 			where: { id, clerkOrganizationId: orgId },

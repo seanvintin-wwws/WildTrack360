@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { adminOnly } from '@/lib/coordinator-only'
 import { getAssets, createAsset } from '@/lib/database'
 import { auth } from '@/lib/clerk-server'
 import { logAudit } from '@/lib/audit'
@@ -24,6 +25,8 @@ export const POST = route(createAssetContract, async ({ body }) => {
 	const orgId = activeOrgId
 	try {
 		if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+		const denied = await adminOnly(userId, orgId)
+		if (denied) return denied
 		const created = await createAsset(body, { clerkUserId: userId, clerkOrganizationId: orgId })
 		logAudit({ userId, orgId, action: 'CREATE', entity: 'Asset', entityId: created.id, metadata: { name: created.name, type: created.type } })
 		return { data: created, status: 201 as const }

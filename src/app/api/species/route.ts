@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { adminOnly } from '@/lib/coordinator-only'
 import { getSpecies, createSpecies } from '@/lib/database'
 import { auth } from '@/lib/clerk-server'
 import { prisma } from '@/lib/prisma'
@@ -45,6 +46,8 @@ export const POST = route(createSpeciesContract, async ({ body }) => {
 export const PATCH = route(renameSpeciesContract, async ({ body }) => {
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await adminOnly(userId, orgId)
+  if (denied) return denied
   try {
     const updated = await prisma.species.updateMany({
       where: { name: body.oldName, clerkOrganizationId: orgId },
@@ -60,6 +63,8 @@ export const PATCH = route(renameSpeciesContract, async ({ body }) => {
 export const DELETE = route(deleteSpeciesByNameContract, async ({ body }) => {
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await adminOnly(userId, orgId)
+  if (denied) return denied
   try {
     const deleted = await prisma.species.deleteMany({ where: { name: body.name, clerkOrganizationId: orgId } })
     if (deleted.count > 0) logAudit({ userId, orgId, action: 'DELETE', entity: 'Species', metadata: { name: body.name } })

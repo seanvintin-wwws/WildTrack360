@@ -10,6 +10,11 @@ const { mockAuth, mockGetAssets, mockCreateAsset, mockLogAudit } = vi.hoisted(()
 vi.mock('@/lib/clerk-server', () => ({ auth: mockAuth }));
 vi.mock('@/lib/database', () => ({ getAssets: mockGetAssets, createAsset: mockCreateAsset }));
 vi.mock('@/lib/audit', () => ({ logAudit: mockLogAudit }));
+const mockRole = vi.hoisted(() => ({ value: 'ADMIN' }));
+vi.mock('@/lib/rbac', () => ({
+  getUserRole: vi.fn(async () => mockRole.value),
+  hasPermission: (role: string, perm: string) => (perm === 'settings:manage' ? role === 'ADMIN' : true),
+}));
 
 import { GET, POST } from './route';
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { adminOnly } from '@/lib/coordinator-only'
 import { auth } from '@/lib/clerk-server'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
@@ -9,6 +10,8 @@ export const POST = route(bulkDeleteSpeciesContract, async ({ body }) => {
   const { userId, orgId } = await auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+  const denied = await adminOnly(userId, orgId)
+  if (denied) return denied
   try {
     const result = await prisma.species.deleteMany({ where: { id: { in: body.ids }, clerkOrganizationId: orgId } })
     logAudit({ userId, orgId, action: 'DELETE', entity: 'Species', metadata: { bulkDelete: true, count: result.count } })
