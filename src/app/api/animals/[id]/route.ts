@@ -81,7 +81,7 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
       }
     }
 
-    const updated = await updateAnimal(id, data)
+    const updated = await updateAnimal(id, data, orgId)
     logAudit({ userId, orgId, action: 'UPDATE', entity: 'Animal', entityId: id, metadata: { fields: Object.keys(data) } })
     return { data: updated }
   } catch (e) {
@@ -91,6 +91,10 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
         { status: 422 }
       )
     }
+    if (e instanceof Error && e.message === 'Carer is not a member of this organisation') {
+      return NextResponse.json({ error: e.message }, { status: 422 })
+    }
+    console.error('Error updating animal:', e)
     return NextResponse.json({ error: 'Failed to update animal' }, { status: 500 })
   }
 })

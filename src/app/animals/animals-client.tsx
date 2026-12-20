@@ -12,11 +12,12 @@ import { useUser, useOrganization } from '@/lib/clerk-client';
 
 interface AnimalsClientProps {
   initialAnimals: Animal[];
+  canCreate?: boolean;
   species: string[];
   carers: { value: string; label: string }[];
 }
 
-export default function AnimalsClient({ initialAnimals, species, carers }: AnimalsClientProps) {
+export default function AnimalsClient({ initialAnimals, species, carers, canCreate = false }: AnimalsClientProps) {
   const [animals, setAnimals] = useState<Animal[]>(initialAnimals);
   const [speciesList, setSpeciesList] = useState<string[]>(species);
   const [carersList, setCarersList] = useState<{ value: string; label: string }[]>(carers);
@@ -215,10 +216,12 @@ export default function AnimalsClient({ initialAnimals, species, carers }: Anima
                 </h1>
               </div>
             </div>
-            <Button onClick={handleOpenAddDialog} className="w-full sm:w-auto">
-              <PlusCircle className="mr-2" />
-              Add Animal
-            </Button>
+            {canCreate && (
+              <Button onClick={handleOpenAddDialog} className="w-full sm:w-auto">
+                <PlusCircle className="mr-2" />
+                Add Animal
+              </Button>
+            )}
           </div>
         </div>
       </header>

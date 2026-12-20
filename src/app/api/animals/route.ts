@@ -160,6 +160,7 @@ export const POST = route(createAnimalContract, async ({ body }) => {
 		const message = err instanceof Error ? err.message : ''
 		if (message === 'Forbidden') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 		if (message === 'Organization ID is required') return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+		if (message === 'Carer is not a member of this organisation') return NextResponse.json({ error: message }, { status: 422 })
 		console.error('Error creating animal:', err)
 		return NextResponse.json({ error: 'Failed to create animal' }, { status: 500 })
 	}

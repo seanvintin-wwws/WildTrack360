@@ -59,6 +59,8 @@ interface AnimalDetailClientProps {
   initialReminders?: AnimalReminder[];
   currentUserId?: string;
   isAdmin?: boolean;
+  canDelete?: boolean;
+  canRelease?: boolean;
   canManagePhotos?: boolean;
   initialPermanentCareApplications?: PermanentCareApplication[];
   initialTransfers?: AnimalTransfer[];
@@ -82,6 +84,8 @@ export default function AnimalDetailClient({
   initialReminders = [],
   currentUserId = "",
   isAdmin = false,
+  canDelete = false,
+  canRelease = false,
   canManagePhotos = false,
   initialPermanentCareApplications = [],
   initialTransfers = [],
@@ -597,7 +601,7 @@ export default function AnimalDetailClient({
                     </Button>
                   </Link>
                   <Button variant="outline" size="sm" className="sm:h-9 sm:px-4" onClick={() => setIsEditOpen(true)}>Edit Animal</Button>
-                  {(animal.status === AnimalStatus.IN_CARE || animal.status === AnimalStatus.READY_FOR_RELEASE) && (
+                  {canRelease && (animal.status === AnimalStatus.IN_CARE || animal.status === AnimalStatus.READY_FOR_RELEASE) && (
                     <Button
                       variant="default"
                       size="sm"
@@ -610,15 +614,17 @@ export default function AnimalDetailClient({
                       Release Animal
                     </Button>
                   )}
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    className="sm:h-9 sm:px-4"
-                    onClick={() => setIsDeleteOpen(true)}
-                  >
-                    <Trash2 className="mr-1 sm:mr-2 h-4 w-4" />
-                    Delete
-                  </Button>
+                  {canDelete && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      className="sm:h-9 sm:px-4"
+                      onClick={() => setIsDeleteOpen(true)}
+                    >
+                      <Trash2 className="mr-1 sm:mr-2 h-4 w-4" />
+                      Delete
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>

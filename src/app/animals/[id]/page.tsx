@@ -16,6 +16,10 @@ export default async function AnimalDetailPage({ params }: { params: Promise<{ i
     include: { carer: true },
   });
   if (!animal) notFound();
+  // Same rule as the print and handover pages: carers only see their own
+  // animals, coordinators their species groups. Without this, anyone in the
+  // organisation could open any animal's full record by its link.
+  if (!(await canAccessAnimal(userId, organizationId, animal))) redirect("/unauthorized");
 
   const [records, photos, releaseChecklist, activeReminders, permanentCareApplications, transfers, postReleaseRecords, growthMeasurements] = await Promise.all([
     prisma.record.findMany({
@@ -88,6 +92,8 @@ export default async function AnimalDetailPage({ params }: { params: Promise<{ i
   let canManageTransfers = false;
   let canManagePostRelease = false;
   let canViewFullTimeline = false;
+  let canDelete = false;
+  let canRelease = false;
   if (organizationId) {
     const role = await getUserRole(userId, organizationId);
     if (hasPermission(role, 'animal:edit_any')) {
@@ -102,6 +108,9 @@ export default async function AnimalDetailPage({ params }: { params: Promise<{ i
     canManagePostRelease = hasPermission(role, 'compliance:manage_post_release')
       || (hasPermission(role, 'animal:edit_own') && animal.carerId === userId);
     canViewFullTimeline = role === 'ADMIN' || role === 'COORDINATOR_ALL';
+    canDelete = hasPermission(role, 'animal:delete');
+    // The release checklist lives under /compliance, which is coordinators and up.
+    canRelease = role !== 'CARER' && role !== 'CARER_ALL';
   }
 
   // Only fetch incidents for users who can view the full timeline
@@ -122,6 +131,8 @@ export default async function AnimalDetailPage({ params }: { params: Promise<{ i
       initialReminders={activeReminders}
       currentUserId={userId}
       isAdmin={adminFlag}
+      canDelete={canDelete}
+      canRelease={canRelease}
       canManagePhotos={canManagePhotos}
       initialPermanentCareApplications={permanentCareApplications}
       initialTransfers={transfers}

@@ -50,9 +50,30 @@ function pickAnimalFields(data: Record<string, unknown>): Record<string, unknown
 	return result;
 }
 
+/**
+ * Animal.carerId points at a CarerProfile, but a profile is only written when
+ * an admin fills in the carer's details. The carer drop-down lists every org
+ * member, so assigning an animal to a newly joined carer failed the foreign
+ * key and the save came back "Animal not saved". Create the bare profile the
+ * relation needs, but only for someone who really is a member of this org.
+ */
+async function ensureCarerProfile(db: any, carerId: unknown, orgId: string): Promise<void> {
+	if (typeof carerId !== 'string' || !carerId) return;
+	const existing = await db.carerProfile.findUnique({ where: { id: carerId }, select: { clerkOrganizationId: true } });
+	if (existing) return;
+	const { clerkClient } = await import('./clerk-server');
+	const client = await clerkClient();
+	const memberships = await client.users.getOrganizationMembershipList({ userId: carerId });
+	if (!memberships.data.some((m: { organization: { id: string } }) => m.organization.id === orgId)) {
+		throw new Error('Carer is not a member of this organisation');
+	}
+	await db.carerProfile.create({ data: { id: carerId, clerkOrganizationId: orgId, specialties: [] } });
+}
+
 export async function createAnimal(animalData: any, client?: any): Promise<Animal> {
 	const db = client ?? prisma;
 	const safeFields = pickAnimalFields(animalData);
+	await ensureCarerProfile(db, safeFields.carerId, animalData.clerkOrganizationId);
 	return await db.animal.create({
 		data: {
 			...safeFields,
@@ -63,8 +84,9 @@ export async function createAnimal(animalData: any, client?: any): Promise<Anima
 	});
 }
 
-export async function updateAnimal(id: string, animalData: any): Promise<Animal> {
+export async function updateAnimal(id: string, animalData: any, orgId?: string): Promise<Animal> {
 	const safeFields = pickAnimalFields(animalData);
+	if (orgId) await ensureCarerProfile(prisma, safeFields.carerId, orgId);
 	return await prisma.animal.update({
 		where: { id },
 		data: safeFields as any,
