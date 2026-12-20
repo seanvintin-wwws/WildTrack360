@@ -15,7 +15,8 @@ export const AnimalUpdateSchema = z
     species: z.string().min(1).optional(),
     status: AnimalStatusEnum.optional(),
     notes: z.string().nullable().optional(),
-    orgAnimalId: z.string().optional(),
+    // The edit form sends null for a blank ID box; the route keeps the saved ID.
+    orgAnimalId: z.string().nullable().optional(),
   })
   .passthrough()
   .openapi('AnimalUpdate');
