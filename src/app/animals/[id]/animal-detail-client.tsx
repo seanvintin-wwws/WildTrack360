@@ -674,7 +674,7 @@ export default function AnimalDetailClient({
                 <TabsContent value="records" className="space-y-8 mt-4">
               {animal.status !== AnimalStatus.RELEASED ? (
                 <>
-                  {animal.status === AnimalStatus.IN_CARE && (
+                  {canRelease && animal.status === AnimalStatus.IN_CARE && (
                     <Card className="border-blue-200 bg-blue-50">
                       <CardHeader>
                         <CardTitle className="text-blue-800">Ready to Release?</CardTitle>

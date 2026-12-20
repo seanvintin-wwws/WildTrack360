@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const { mockAuth, mockPrisma, mockLogAudit } = vi.hoisted(() => ({
   mockAuth: vi.fn(),
-  mockPrisma: { hygieneLog: { findMany: vi.fn(), create: vi.fn() } },
+  mockPrisma: {
+    hygieneLog: { findMany: vi.fn(), create: vi.fn() },
+    carerProfile: { findFirst: vi.fn(async () => ({ id: 'carer-1' })) },
+  },
   mockLogAudit: vi.fn(),
 }));
 

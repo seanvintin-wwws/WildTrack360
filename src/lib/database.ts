@@ -60,14 +60,24 @@ function pickAnimalFields(data: Record<string, unknown>): Record<string, unknown
 async function ensureCarerProfile(db: any, carerId: unknown, orgId: string): Promise<void> {
 	if (typeof carerId !== 'string' || !carerId) return;
 	const existing = await db.carerProfile.findUnique({ where: { id: carerId }, select: { clerkOrganizationId: true } });
-	if (existing) return;
+	if (existing) {
+		if (existing.clerkOrganizationId !== orgId) throw new Error('Carer is not a member of this organisation');
+		return;
+	}
+	// Ask Clerk about this one organisation and user: a user-wide membership
+	// list is paged (10 by default) and can miss an older membership.
 	const { clerkClient } = await import('./clerk-server');
 	const client = await clerkClient();
-	const memberships = await client.users.getOrganizationMembershipList({ userId: carerId });
-	if (!memberships.data.some((m: { organization: { id: string } }) => m.organization.id === orgId)) {
+	const memberships = await client.organizations.getOrganizationMembershipList({ organizationId: orgId, userId: [carerId] });
+	if (!memberships.data.some((m: { publicUserData?: { userId?: string } | null }) => m.publicUserData?.userId === carerId)) {
 		throw new Error('Carer is not a member of this organisation');
 	}
-	await db.carerProfile.create({ data: { id: carerId, clerkOrganizationId: orgId, specialties: [] } });
+	// Upsert, so two saves assigning the same new carer at once both succeed.
+	await db.carerProfile.upsert({
+		where: { id: carerId },
+		create: { id: carerId, clerkOrganizationId: orgId, specialties: [] },
+		update: {},
+	});
 }
 
 export async function createAnimal(animalData: any, client?: any): Promise<Animal> {

@@ -550,7 +550,9 @@ export function buildWallyTools(context: WallyToolContext): ToolSet {
               via: 'wally',
             },
           });
-          const carersById = await getCarerDisplayById(orgId);
+          // The animal is saved. A failed name lookup must not be reported as a
+          // failed save, or a retry would create a second animal.
+          const carersById = await getCarerDisplayById(orgId).catch(() => new Map());
           return {
             created: {
               ...omitInternalUserFields(created),

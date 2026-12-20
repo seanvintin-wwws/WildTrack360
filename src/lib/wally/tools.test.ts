@@ -73,7 +73,8 @@ describe('buildWallyTools', () => {
     await getTool(tools, 'create_animal').execute({
       name: 'Skippy',
       species: 'Eastern Grey Kangaroo',
-      carerName: 'Someone Else',
+      carerId: 'user_someone_else',
+      carerEmail: 'someone.else@example.com',
     });
     expect(createAnimal).toHaveBeenCalledOnce();
     expect((createAnimal as ReturnType<typeof vi.fn>).mock.calls[0][0].carerId).toBe('user_1');

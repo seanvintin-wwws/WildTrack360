@@ -201,6 +201,33 @@ describe('POST /api/animals', () => {
     expect(mockCreateAnimal).toHaveBeenCalledOnce();
   });
 
+  it('refuses to create an animal when no organisation is active in the session', async () => {
+    mockAuth.mockResolvedValue({ userId: 'user-1', orgId: null });
+    const res = await POST(
+      req('POST', { name: 'Joey', species: 'Koala', status: 'IN_CARE', dateFound: '2026-01-01', clerkOrganizationId: 'someone-elses-org' }),
+    );
+    expect(res.status).toBe(400);
+    expect(mockCreateAnimal).not.toHaveBeenCalled();
+  });
+
+  it('refuses an organisation in the body that differs from the session', async () => {
+    const res = await POST(
+      req('POST', { name: 'Joey', species: 'Koala', status: 'IN_CARE', dateFound: '2026-01-01', clerkOrganizationId: 'someone-elses-org' }),
+    );
+    expect(res.status).toBe(403);
+    expect(mockCreateAnimal).not.toHaveBeenCalled();
+  });
+
+  it('only lets a carer add an animal as Admitted or In care', async () => {
+    mockGetUserRole.mockResolvedValue('CARER');
+    mockHasPermission.mockReturnValue(true);
+    const res = await POST(
+      req('POST', { name: 'Joey', species: 'Koala', status: 'RELEASED', dateFound: '2026-01-01' }),
+    );
+    expect(res.status).toBe(422);
+    expect(mockCreateAnimal).not.toHaveBeenCalled();
+  });
+
   it("assigns a carer's new animal to that carer, whatever the form sent", async () => {
     mockGetUserRole.mockResolvedValue('CARER');
     mockHasPermission.mockReturnValue(true);

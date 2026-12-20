@@ -32,21 +32,42 @@ export const GET = route(listCarersContract, async ({ query }) => {
 })
 
 function redactCarer(c: EnrichedCarer): EnrichedCarer {
+  // Names-only view of another carer: what drop-downs, rosters and record
+  // timelines need. Every personal field is blanked to a neutral value (not
+  // spread from the profile), so nothing about contact, address, licence,
+  // health, living at the shelter, membership or training leaks. The full
+  // shape is kept so screens that read these fields don't break.
   return {
-    ...c,
+    id: c.id,
+    name: c.name,
+    imageUrl: c.imageUrl,
+    active: c.active,
+    hasProfile: c.hasProfile,
+    specialties: c.specialties,
     email: '',
     phone: null,
     licenseNumber: null,
     licenseExpiry: null,
+    jurisdiction: null,
     notes: null,
     ablvVaccinationDate: null,
     ablvTitreDate: null,
     ablvTitreValue: null,
     ablvTitreUnit: null,
+    atShelterAddress: false,
     streetAddress: null,
     suburb: null,
     state: null,
     postcode: null,
+    executivePosition: null,
+    speciesCoordinatorFor: null,
+    rehabilitatesKoala: false,
+    rehabilitatesFlyingFox: false,
+    rehabilitatesBirdOfPrey: false,
+    rehabilitatesVenomousSnake: false,
+    rehabilitatesMarineReptile: false,
+    memberSince: null,
+    trainingLevel: null,
     memberId: null,
     trainings: [],
   }
