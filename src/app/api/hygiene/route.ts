@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/clerk-server'
 import { prisma } from '@/lib/prisma'
@@ -11,9 +12,11 @@ export const GET = route(listHygieneLogsContract, async () => {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const orgId = activeOrgId
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   try {
     const logs = await prisma.hygieneLog.findMany({
-      where: { clerkUserId: userId, clerkOrganizationId: orgId },
+      where: { clerkOrganizationId: orgId },
       include: { carer: true },
       orderBy: { date: 'desc' },
     })
@@ -28,6 +31,8 @@ export const POST = route(createHygieneLogContract, async ({ body }) => {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const orgId = activeOrgId
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   try {
     const created = await prisma.hygieneLog.create({
       data: {

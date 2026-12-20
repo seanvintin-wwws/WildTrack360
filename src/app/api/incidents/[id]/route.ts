@@ -14,7 +14,7 @@ export const GET = route(getIncidentContract, async ({ params }) => {
   if (denied) return denied;
   try {
     const incident = await prisma.incidentReport.findFirst({
-      where: { id, clerkUserId: userId, clerkOrganizationId: orgId },
+      where: { id, clerkOrganizationId: orgId },
     });
     if (!incident) return NextResponse.json({ error: 'Incident not found' }, { status: 404 });
     return { data: incident };
@@ -45,7 +45,7 @@ export const PATCH = route(updateIncidentContract, async ({ params, body }) => {
   try {
     const safeData = pickIncidentFields(body as Record<string, unknown>);
     const result = await prisma.incidentReport.updateMany({
-      where: { id, clerkOrganizationId: orgId, clerkUserId: userId },
+      where: { id, clerkOrganizationId: orgId },
       data: safeData as Parameters<typeof prisma.incidentReport.updateMany>[0]['data'],
     });
     if (result.count === 0) return NextResponse.json({ error: 'Incident not found' }, { status: 404 });
@@ -65,7 +65,7 @@ export const DELETE = route(deleteIncidentContract, async ({ params }) => {
   if (denied) return denied;
   try {
     const result = await prisma.incidentReport.deleteMany({
-      where: { id, clerkOrganizationId: orgId, clerkUserId: userId },
+      where: { id, clerkOrganizationId: orgId },
     });
     if (result.count === 0) return NextResponse.json({ error: 'Incident not found' }, { status: 404 });
     logAudit({ userId, orgId, action: 'DELETE', entity: 'IncidentReport', entityId: id });

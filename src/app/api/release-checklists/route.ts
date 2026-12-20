@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/clerk-server'
 import { prisma } from '@/lib/prisma'
@@ -10,8 +11,10 @@ export const GET = route(listReleaseChecklistsContract, async ({ query }) => {
   const { userId, orgId } = await auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   try {
-    const where: Record<string, unknown> = { clerkUserId: userId, clerkOrganizationId: orgId }
+    const where: Record<string, unknown> = { clerkOrganizationId: orgId }
     if (query.animalId) where.animalId = query.animalId
     if (query.completed != null) where.completed = query.completed === 'true'
     const checklists = await prisma.releaseChecklist.findMany({ where, orderBy: { releaseDate: 'desc' } })
@@ -25,6 +28,8 @@ export const POST = route(createReleaseChecklistContract, async ({ body }) => {
   const { userId, orgId } = await auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   try {
     const created = await prisma.releaseChecklist.create({
       data: {

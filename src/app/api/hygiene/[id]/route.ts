@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/clerk-server';
 import { logAudit } from '@/lib/audit';
@@ -9,9 +10,11 @@ export const GET = route(getHygieneLogContract, async ({ params }) => {
   const { id } = params;
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
   try {
     const hygieneLog = await prisma.hygieneLog.findFirst({
-      where: { id, clerkUserId: userId, clerkOrganizationId: orgId },
+      where: { id, clerkOrganizationId: orgId },
       include: { carer: true },
     });
     if (!hygieneLog) return NextResponse.json({ error: 'Hygiene log not found' }, { status: 404 });
@@ -41,10 +44,12 @@ export const PATCH = route(updateHygieneLogContract, async ({ params, body }) =>
   const { id } = params;
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
   try {
     const safeData = pickHygieneFields(body as Record<string, unknown>);
     const result = await prisma.hygieneLog.updateMany({
-      where: { id, clerkOrganizationId: orgId, clerkUserId: userId },
+      where: { id, clerkOrganizationId: orgId },
       data: safeData as Parameters<typeof prisma.hygieneLog.updateMany>[0]['data'],
     });
     if (result.count === 0) return NextResponse.json({ error: 'Hygiene log not found' }, { status: 404 });
@@ -60,9 +65,11 @@ export const DELETE = route(deleteHygieneLogContract, async ({ params }) => {
   const { id } = params;
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
   try {
     const result = await prisma.hygieneLog.deleteMany({
-      where: { id, clerkOrganizationId: orgId, clerkUserId: userId },
+      where: { id, clerkOrganizationId: orgId },
     });
     if (result.count === 0) return NextResponse.json({ error: 'Hygiene log not found' }, { status: 404 });
     logAudit({ userId, orgId, action: 'DELETE', entity: 'HygieneLog', entityId: id });
