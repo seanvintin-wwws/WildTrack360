@@ -48,6 +48,11 @@ export const PATCH = route(updateHygieneLogContract, async ({ params, body }) =>
   if (denied) return denied;
   try {
     const safeData = pickHygieneFields(body as Record<string, unknown>);
+    // A hygiene log may only link a carer profile from the same organisation.
+    if (typeof safeData.carerId === 'string' && safeData.carerId) {
+      const carer = await prisma.carerProfile.findFirst({ where: { id: safeData.carerId, clerkOrganizationId: orgId }, select: { id: true } });
+      if (!carer) return NextResponse.json({ error: 'Carer not found in this organisation' }, { status: 422 });
+    }
     const result = await prisma.hygieneLog.updateMany({
       where: { id, clerkOrganizationId: orgId },
       data: safeData as Parameters<typeof prisma.hygieneLog.updateMany>[0]['data'],

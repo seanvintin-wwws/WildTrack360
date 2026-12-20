@@ -497,6 +497,11 @@ export function buildWallyTools(context: WallyToolContext): ToolSet {
         // web form (POST /api/animals). createAnimal makes the bare carer
         // profile if they have none yet.
         const isCarer = role === 'CARER' || role === 'CARER_ALL';
+        // Same rule as POST /api/animals: carers admit animals, they don't
+        // close cases (released, transferred, permanent care need their own checks).
+        if (isCarer && args.status && !['ADMITTED', 'IN_CARE'].includes(args.status)) {
+          throw new WallyToolError('A new animal can only be added as Admitted or In care');
+        }
         const requestedCarer = isCarer ? null : await resolveCarerReference(orgId, args);
         const carerId = isCarer ? userId : requestedCarer?.id;
         if (carerId && !isCarer) {
@@ -550,7 +555,9 @@ export function buildWallyTools(context: WallyToolContext): ToolSet {
               via: 'wally',
             },
           });
-          const carersById = await getCarerDisplayById(orgId);
+          // The animal is saved. A failed name lookup must not be reported as a
+          // failed save, or a retry would create a second animal.
+          const carersById = await getCarerDisplayById(orgId).catch(() => new Map());
           return {
             created: {
               ...omitInternalUserFields(created),

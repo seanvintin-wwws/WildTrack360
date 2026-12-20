@@ -78,11 +78,15 @@ export const POST = route(createAnimalContract, async ({ body }) => {
 
 	// body is the validated, passthrough request payload (mutable copy).
 	const data = { ...(body as Record<string, unknown>) }
-	const requestedOrgId = (data.clerkOrganizationId as string) || activeOrgId || undefined
+	// The organisation comes from the signed-in session only: Clerk's active
+	// organisation proves membership. Taking it from the request let someone
+	// with no active organisation write into an organisation they don't belong
+	// to, now that the fallback CARER role can create.
+	const requestedOrgId = activeOrgId || undefined
 
 	try {
 		if (!requestedOrgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
-		if (activeOrgId && requestedOrgId !== activeOrgId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+		if (data.clerkOrganizationId && data.clerkOrganizationId !== requestedOrgId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
 		// Only ADMIN and COORDINATOR can create animals
 		const role = await getUserRole(userId, requestedOrgId)
@@ -92,7 +96,14 @@ export const POST = route(createAnimalContract, async ({ body }) => {
 
 		// A carer adding an animal is taking it into their own care: it is
 		// always assigned to them, whatever the form sent.
-		if (role === 'CARER' || role === 'CARER_ALL') data.carerId = userId
+		if (role === 'CARER' || role === 'CARER_ALL') {
+			data.carerId = userId
+			// Admitting an animal, not closing its case: released, transferred,
+			// permanent care and so on go through their own checks later.
+			if (data.status && !['ADMITTED', 'IN_CARE'].includes(data.status as string)) {
+				return NextResponse.json({ error: 'A new animal can only be added as Admitted or In care' }, { status: 422 })
+			}
+		}
 
 		const autoGenerate = data._autoGenerateOrgAnimalId === true
 		delete data._autoGenerateOrgAnimalId

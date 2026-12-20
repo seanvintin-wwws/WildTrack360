@@ -34,6 +34,8 @@ export const POST = route(createHygieneLogContract, async ({ body }) => {
   const denied = await coordinatorOnly(userId, orgId)
   if (denied) return denied
   try {
+    // A hygiene log may only link a carer profile from the same organisation.
+    if (!(await carerInOrg(body.carerId, orgId))) return NextResponse.json({ error: 'Carer not found in this organisation' }, { status: 422 })
     const created = await prisma.hygieneLog.create({
       data: {
         date: body.date ? new Date(body.date) : new Date(),
@@ -61,3 +63,9 @@ export const POST = route(createHygieneLogContract, async ({ body }) => {
 })
 
 
+
+/** A hygiene log may only link a carer profile from the same organisation. */
+async function carerInOrg(carerId: unknown, orgId: string): Promise<boolean> {
+  if (typeof carerId !== 'string' || !carerId) return false
+  return Boolean(await prisma.carerProfile.findFirst({ where: { id: carerId, clerkOrganizationId: orgId }, select: { id: true } }))
+}
