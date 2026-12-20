@@ -89,6 +89,24 @@ describe('PATCH /api/animals/[id]', () => {
     expect(body.name).toBe('Updated');
     expect(body.dateFound).toBe('2026-01-01T00:00:00.000Z');
   });
+
+  it('keeps the existing ID when the ID box is left blank on edit', async () => {
+    for (const blank of [null, '', '   ']) {
+      mockUpdateAnimal.mockClear();
+      const res = await PATCH(patchReq({ name: 'Updated', orgAnimalId: blank }), ctx);
+      expect(res.status).toBe(200);
+      const saved = mockUpdateAnimal.mock.calls[0][1];
+      expect(saved).not.toHaveProperty('orgAnimalId');
+      expect(saved.name).toBe('Updated');
+    }
+  });
+
+  it('still saves a changed ID', async () => {
+    mockFindFirst.mockResolvedValueOnce(animal).mockResolvedValueOnce(null);
+    const res = await PATCH(patchReq({ orgAnimalId: 'ORG-2026-0099' }), ctx);
+    expect(res.status).toBe(200);
+    expect(mockUpdateAnimal.mock.calls[0][1].orgAnimalId).toBe('ORG-2026-0099');
+  });
 });
 
 describe('DELETE /api/animals/[id]', () => {

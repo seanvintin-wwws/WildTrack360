@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { renderAnimalIdTemplate, type TemplateContext } from "./template";
 import { allocateNextSequenceValue } from "./sequence";
+import { victorianYear } from "./year";
 import { highestSequenceUsed, reconciledNextValue } from "./highest-used";
 import type { Prisma, PrismaClient } from "@prisma/client";
 
@@ -17,14 +18,6 @@ async function getOrgSettings(orgId: string) {
   });
 }
 
-function yearFromDate(date: Date | string): number {
-  const d = typeof date === "string" ? new Date(date) : date;
-  if (isNaN(d.getTime())) {
-    throw new Error(`Invalid date passed to yearFromDate: ${String(date)}`);
-  }
-  return d.getFullYear();
-}
-
 /**
  * Preview an animal ID without incrementing the sequence.
  * Returns the rendered template using the current nextValue (or 1 if no row exists).
@@ -37,7 +30,7 @@ export async function peekAnimalId(
   const settings = await getOrgSettings(orgId);
   const template = settings?.animalIdTemplate ?? "{ORG_SHORT}-{YYYY}-{seq:4}";
   const orgShortCode = settings?.orgShortCode ?? "ORG";
-  const year = yearFromDate(intakeDate);
+  const year = victorianYear(intakeDate);
 
   const seqRow = await prisma.animalIdSequence.findUnique({
     where: { clerkOrganisationId_year: { clerkOrganisationId: orgId, year } },
@@ -81,7 +74,7 @@ export async function commitAnimalId(
   });
   const template = settings?.animalIdTemplate ?? "{ORG_SHORT}-{YYYY}-{seq:4}";
   const orgShortCode = settings?.orgShortCode ?? "ORG";
-  const year = yearFromDate(intakeDate);
+  const year = victorianYear(intakeDate);
 
   // Reconcile the counter with IDs already in use before claiming. Manual
   // renumbering (e.g. aligning with the DEECA intake spreadsheet) leaves the

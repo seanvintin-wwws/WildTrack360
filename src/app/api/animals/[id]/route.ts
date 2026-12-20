@@ -59,6 +59,11 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
     delete data._overrideValidation
     delete data._autoGenerateOrgAnimalId
 
+    // A blank ID box on edit keeps the existing number rather than erasing it.
+    if ('orgAnimalId' in data && !String(data.orgAnimalId ?? '').trim()) {
+      delete data.orgAnimalId
+    }
+
     // Validate orgAnimalId uniqueness within org if it changed
     if (data.orgAnimalId && data.orgAnimalId !== animal.orgAnimalId) {
       const existing = await prisma.animal.findFirst({
