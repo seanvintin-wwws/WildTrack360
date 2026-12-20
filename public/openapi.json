@@ -3874,7 +3874,10 @@
             ]
           },
           "orgAnimalId": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "additionalProperties": {}
