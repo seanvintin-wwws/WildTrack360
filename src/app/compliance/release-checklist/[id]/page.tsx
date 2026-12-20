@@ -54,7 +54,7 @@ export default async function ReleaseChecklistDetailPage({
 
   // Format dates
   const formatDate = (date: Date) => {
-    return date.toLocaleDateString('en-AU', {
+    return date.toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne',
       year: 'numeric',
       month: 'long',
       day: 'numeric',

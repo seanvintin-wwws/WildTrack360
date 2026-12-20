@@ -103,7 +103,7 @@ export default function RecordTimeline({ records, userMap = {}, rescueLocation, 
                     )}
                   </div>
                   <time className="text-sm text-muted-foreground">
-                    {record.date ? new Date(record.date).toLocaleString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : new Date(record.date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                    {record.date ? new Date(record.date).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : new Date(record.date).toLocaleDateString('en-AU', {timeZone: 'Australia/Melbourne', year: 'numeric', month: 'long', day: 'numeric' })}
                   </time>
 
                   {/* Recorded by */}
@@ -168,9 +168,9 @@ export default function RecordTimeline({ records, userMap = {}, rescueLocation, 
                   {record.createdAt && (
                     <div className="flex items-center gap-1.5 mt-2 text-xs text-muted-foreground">
                       <Clock className="h-3 w-3" />
-                      <span>Created {new Date(record.createdAt).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                      <span>Created {new Date(record.createdAt).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                       {record.updatedAt && new Date(record.updatedAt).getTime() - new Date(record.createdAt).getTime() > 1000 && (
-                        <span className="ml-1">&middot; Updated {new Date(record.updatedAt).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                        <span className="ml-1">&middot; Updated {new Date(record.updatedAt).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                       )}
                     </div>
                   )}

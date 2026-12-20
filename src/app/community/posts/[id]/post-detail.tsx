@@ -551,7 +551,7 @@ export function CommunityPostDetail({ postId, canWrite }: { postId: string; canW
               </Link>
               {post.author.organisationName && <span>{post.author.organisationName}</span>}
               <time>
-                {new Date(post.createdAt).toLocaleDateString('en-AU', { dateStyle: 'medium' })}
+                {new Date(post.createdAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', dateStyle: 'medium' })}
               </time>
             </div>
             <CommunityRichText
@@ -731,7 +731,7 @@ function CommentRow({
         </Link>
         {comment.author.organisationName && <span>{comment.author.organisationName}</span>}
         <time>
-          {new Date(comment.createdAt).toLocaleDateString('en-AU', { dateStyle: 'medium' })}
+          {new Date(comment.createdAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', dateStyle: 'medium' })}
         </time>
         {accepted && (
           <Badge className="ml-auto gap-1 bg-sage/15 text-sage hover:bg-sage/15">

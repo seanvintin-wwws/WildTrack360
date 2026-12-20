@@ -9,6 +9,7 @@ import { prisma } from '@/lib/prisma';
 import { redirect } from "next/navigation";
 import { ExportPDFButton } from "@/components/export-pdf-button";
 import { ViewButton } from "@/components/view-button";
+import { formatVicDate } from '@/lib/vic-date';
 
 export default async function IncidentReportsPage() {
   const { userId, orgId } = await auth();
@@ -153,7 +154,7 @@ export default async function IncidentReportsPage() {
                           </span>
                         )}
                         <div className="text-sm text-muted-foreground">
-                          {new Date(incident.date).toLocaleDateString()} - {incident.personInvolved}
+                          {formatVicDate(incident.date)} - {incident.personInvolved}
                         </div>
                       </div>
                       <ViewButton 
@@ -197,7 +198,7 @@ export default async function IncidentReportsPage() {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Calendar className="h-4 w-4 text-muted-foreground" />
-                        {new Date(incident.date).toLocaleDateString()}
+                        {formatVicDate(incident.date)}
                       </div>
                     </TableCell>
                     <TableCell>

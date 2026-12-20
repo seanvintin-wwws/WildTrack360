@@ -9,6 +9,7 @@ import type {
   DeviceCapture,
   WeatherCapture,
 } from '@/lib/forms/custom-forms';
+import { formatVicDateTime } from '@/lib/vic-date';
 
 export interface CustomFormRecord {
   id: string;
@@ -92,7 +93,7 @@ export function formatFieldValue(field: CustomFormField, value: unknown): string
     }
     case 'datetime': {
       const d = new Date(String(value));
-      return Number.isNaN(d.valueOf()) ? String(value) : d.toLocaleString();
+      return Number.isNaN(d.valueOf()) ? String(value) : formatVicDateTime(d);
     }
     case 'number':
     case 'integer': {

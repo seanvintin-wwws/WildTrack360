@@ -31,12 +31,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 function formatDate(value: Date | null | undefined) {
   if (!value) return "-";
-  return value.toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" });
+  return value.toLocaleDateString("en-AU", { timeZone: 'Australia/Melbourne', day: "2-digit", month: "short", year: "numeric" });
 }
 
 function formatDateTime(value: Date | null | undefined) {
   if (!value) return "-";
-  return value.toLocaleString("en-AU", {
+  return value.toLocaleString("en-AU", { timeZone: 'Australia/Melbourne',
     day: "2-digit",
     month: "short",
     year: "numeric",

@@ -5,6 +5,7 @@ import { getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { VicReportGenerator } from '@/lib/vic-report-generator'
 import { recordSheetHolder } from '@/lib/vic-record-sheet-holder'
+import { vicIsoDate } from '@/lib/vic-date';
 
 /**
  * One-button DEECA Wildlife Shelter Record Sheet export, filled into DEECA's own
@@ -86,7 +87,7 @@ export const GET = async (request: Request) => {
     const workbook = await generator.generateReport()
     const buffer = await workbook.xlsx.writeBuffer()
 
-    const stamp = new Date().toISOString().split('T')[0]
+    const stamp = vicIsoDate()
 
     logAudit({
       userId,

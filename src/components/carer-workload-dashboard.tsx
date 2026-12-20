@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChevronDown, ChevronUp, AlertTriangle, Users } from 'lucide-react';
+import { formatVicDate } from '@/lib/vic-date';
 
 interface CarerWorkloadDashboardProps {
   animals: Animal[];
@@ -197,7 +198,7 @@ export default function CarerWorkloadDashboard({
                                   </Badge>
                                 </td>
                                 <td className="py-2 pr-4">
-                                  {new Date(animal.dateFound).toLocaleDateString()}
+                                  {formatVicDate(animal.dateFound)}
                                 </td>
                                 <td className="py-2 text-right font-mono">
                                   {daysInCare(animal.dateFound)}

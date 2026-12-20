@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { UserCog, Calendar, Mail, Phone, Megaphone, ArrowRight, Sparkles, CreditCard } from 'lucide-react';
+import { formatVicDate } from '@/lib/vic-date';
 
 const STATUS_LABEL: Record<string, string> = {
   ACTIVE: 'Active',
@@ -108,7 +109,7 @@ export default async function PortalDashboardPage() {
                 <div className="font-medium">{currentMembership.tier.name}</div>
                 <div className="text-muted-foreground flex items-center gap-2">
                   <Calendar className="h-4 w-4" />
-                  Renews {currentMembership.periodEnd.toLocaleDateString('en-AU')}
+                  Renews {formatVicDate(currentMembership.periodEnd)}
                 </div>
               </>
             ) : (
@@ -170,7 +171,7 @@ export default async function PortalDashboardPage() {
                   </p>
                   {p.publishedAt && (
                     <p className="text-[11px] text-muted-foreground mt-1.5">
-                      {new Date(p.publishedAt).toLocaleDateString('en-AU', {
+                      {new Date(p.publishedAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne',
                         day: 'numeric', month: 'long', year: 'numeric',
                       })}
                     </p>

@@ -38,6 +38,7 @@ import {
 import { Animal } from '@prisma/client';
 import { StatusBadge } from './status-badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { formatVicDate } from '@/lib/vic-date';
 
 interface AnimalTableProps {
   animals: Animal[];
@@ -125,7 +126,7 @@ export function AnimalTable({ animals, onEdit, carerMap }: AnimalTableProps) {
           </Button>
         );
       },
-      cell: ({ row }) => new Date(row.getValue('dateFound')).toLocaleDateString('en-CA'),
+      cell: ({ row }) => formatVicDate(row.getValue('dateFound')),
     },
     {
       id: 'carer',

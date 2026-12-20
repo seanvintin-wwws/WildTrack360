@@ -8,6 +8,7 @@ import { auth } from "@/lib/clerk-server";
 import { prisma } from '@/lib/prisma';
 import { redirect } from "next/navigation";
 import { ViewButton } from "@/components/view-button";
+import { formatVicDate } from '@/lib/vic-date';
 
 export default async function CallLogsPage() {
   const { userId, orgId } = await auth();
@@ -122,9 +123,9 @@ export default async function CallLogsPage() {
                     <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
                       <div>
-                        <div>{new Date(call.dateTime).toLocaleDateString()}</div>
+                        <div>{formatVicDate(call.dateTime)}</div>
                         <div className="text-xs text-muted-foreground">
-                          {new Date(call.dateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {new Date(call.dateTime).toLocaleTimeString([], { timeZone: 'Australia/Melbourne', hour: '2-digit', minute: '2-digit' })}
                         </div>
                       </div>
                     </div>

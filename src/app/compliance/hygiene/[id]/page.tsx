@@ -20,6 +20,7 @@ import { notFound, redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { auth, clerkClient } from '@/lib/clerk-server';
 import { CLERK_EMAIL_UNAVAILABLE, getClerkUserEmail } from '@/lib/clerk-user-display';
+import { formatVicDate } from '@/lib/vic-date';
 
 interface HygieneLogDetailPageProps {
   params: Promise<{
@@ -99,7 +100,7 @@ export default async function HygieneLogDetailPage({ params }: HygieneLogDetailP
             <h1 className="text-2xl sm:text-3xl font-bold">Hygiene Log</h1>
             <p className="text-sm sm:text-base text-muted-foreground">
               {carer?.name} •{' '}
-              {new Date(log.date).toLocaleDateString('en-AU', {
+              {new Date(log.date).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne',
                 year: 'numeric',
                 month: 'short',
                 day: 'numeric',
@@ -146,7 +147,7 @@ export default async function HygieneLogDetailPage({ params }: HygieneLogDetailP
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">Date</label>
                   <p className="text-lg">
-                    {new Date(log.date).toLocaleDateString('en-AU', {
+                    {new Date(log.date).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne',
                       year: 'numeric',
                       month: 'long',
                       day: 'numeric',
@@ -338,7 +339,7 @@ export default async function HygieneLogDetailPage({ params }: HygieneLogDetailP
               <div className="flex items-center justify-between">
                 <span className="text-sm">Date</span>
                 <span className="font-medium">
-                  {new Date(log.date).toLocaleDateString('en-AU')}
+                  {formatVicDate(log.date)}
                 </span>
               </div>
               <div className="flex items-center justify-between">

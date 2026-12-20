@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Phone, Plus, Calendar, User, MapPin } from 'lucide-react';
 import { useOrganization } from '@/lib/clerk-client';
 import { ViewButton } from '@/components/view-button';
+import { formatVicDate } from '@/lib/vic-date';
 
 interface CallLog {
   id: string;
@@ -152,9 +153,9 @@ export function CallLogDashboard() {
                   <div className="flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-muted-foreground" />
                     <div>
-                      <div>{new Date(call.dateTime).toLocaleDateString()}</div>
+                      <div>{formatVicDate(call.dateTime)}</div>
                       <div className="text-xs text-muted-foreground">
-                        {new Date(call.dateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {new Date(call.dateTime).toLocaleTimeString([], { timeZone: 'Australia/Melbourne', hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </div>
                   </div>

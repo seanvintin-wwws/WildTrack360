@@ -21,7 +21,7 @@ export default async function PortalCardPage() {
 
   const card = await getMembershipCard(session.member);
   const validUntil = card.validUntil
-    ? new Date(card.validUntil).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(card.validUntil).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', day: 'numeric', month: 'short', year: 'numeric' })
     : null;
 
   return (

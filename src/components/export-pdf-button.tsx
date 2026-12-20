@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import jsPDF from 'jspdf';
+import { formatVicDate, vicIsoDate } from '@/lib/vic-date';
 
 interface ExportPDFButtonProps {
   data: any;
@@ -53,7 +54,7 @@ function generateIncidentsPDF(doc: jsPDF, data: any, pageWidth: number, margin: 
   yPosition += 15;
   doc.setFontSize(12);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+  doc.text(`Generated: ${formatVicDate()}`, pageWidth / 2, yPosition, { align: 'center' });
   
   yPosition += 20;
   
@@ -94,7 +95,7 @@ function generateIncidentsPDF(doc: jsPDF, data: any, pageWidth: number, margin: 
         yPosition = 20;
       }
       
-      const date = new Date(incident.date).toLocaleDateString();
+      const date = formatVicDate(incident.date);
       const animalName = data.animals?.find((a: any) => a.id === incident.animalId)?.name || 'Unknown';
       
       doc.text(`• ${date} - ${incident.type} (${incident.severity}) - Animal: ${animalName}`, margin + 10, yPosition);
@@ -115,7 +116,7 @@ function generateIncidentsPDF(doc: jsPDF, data: any, pageWidth: number, margin: 
   }
   
   // Save the PDF
-  doc.save(`incident-reports-${new Date().toISOString().split('T')[0]}.pdf`);
+  doc.save(`incident-reports-${vicIsoDate()}.pdf`);
 }
 
 function generateRegisterPDF(doc: jsPDF, data: any, pageWidth: number, margin: number, startY: number) {
@@ -129,7 +130,7 @@ function generateRegisterPDF(doc: jsPDF, data: any, pageWidth: number, margin: n
   yPosition += 15;
   doc.setFontSize(12);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+  doc.text(`Generated: ${formatVicDate()}`, pageWidth / 2, yPosition, { align: 'center' });
   
   yPosition += 20;
   
@@ -177,7 +178,7 @@ function generateRegisterPDF(doc: jsPDF, data: any, pageWidth: number, margin: n
       doc.setFont('helvetica', 'normal');
       doc.text(`ID: ${animal.id}`, margin + 15, yPosition);
       yPosition += 5;
-      doc.text(`Date Found: ${new Date(animal.dateFound).toLocaleDateString()}`, margin + 15, yPosition);
+      doc.text(`Date Found: ${formatVicDate(animal.dateFound)}`, margin + 15, yPosition);
       yPosition += 5;
       doc.text(`Carer: ${data.carers?.find((c: any) => c.id === animal.carerId)?.name || 'Unknown'}`, margin + 15, yPosition);
       yPosition += 8;
@@ -185,7 +186,7 @@ function generateRegisterPDF(doc: jsPDF, data: any, pageWidth: number, margin: n
   }
   
   // Save the PDF
-  doc.save(`compliance-register-${new Date().toISOString().split('T')[0]}.pdf`);
+  doc.save(`compliance-register-${vicIsoDate()}.pdf`);
 }
 
 function generateHygienePDF(doc: jsPDF, data: any, pageWidth: number, margin: number, startY: number) {
@@ -199,7 +200,7 @@ function generateHygienePDF(doc: jsPDF, data: any, pageWidth: number, margin: nu
   yPosition += 15;
   doc.setFontSize(12);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+  doc.text(`Generated: ${formatVicDate()}`, pageWidth / 2, yPosition, { align: 'center' });
   
   yPosition += 20;
   
@@ -212,7 +213,7 @@ function generateHygienePDF(doc: jsPDF, data: any, pageWidth: number, margin: nu
       }
       
       doc.setFontSize(10);
-      doc.text(`${new Date(record.date).toLocaleDateString()} - ${record.area}`, margin + 10, yPosition);
+      doc.text(`${formatVicDate(record.date)} - ${record.area}`, margin + 10, yPosition);
       yPosition += 6;
       doc.setFontSize(9);
       doc.text(`Tasks: ${record.tasksCompleted?.join(', ') || 'None'}`, margin + 15, yPosition);
@@ -221,7 +222,7 @@ function generateHygienePDF(doc: jsPDF, data: any, pageWidth: number, margin: nu
   }
   
   // Save the PDF
-  doc.save(`hygiene-records-${new Date().toISOString().split('T')[0]}.pdf`);
+  doc.save(`hygiene-records-${vicIsoDate()}.pdf`);
 }
 
 function generateReleaseChecklistPDF(doc: jsPDF, data: any, pageWidth: number, margin: number, startY: number) {
@@ -235,7 +236,7 @@ function generateReleaseChecklistPDF(doc: jsPDF, data: any, pageWidth: number, m
   yPosition += 15;
   doc.setFontSize(12);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+  doc.text(`Generated: ${formatVicDate()}`, pageWidth / 2, yPosition, { align: 'center' });
   
   yPosition += 20;
   
@@ -252,7 +253,7 @@ function generateReleaseChecklistPDF(doc: jsPDF, data: any, pageWidth: number, m
       doc.text(`${animal?.name || 'Unknown'} - ${animal?.species || 'Unknown'}`, margin + 10, yPosition);
       yPosition += 6;
       doc.setFontSize(9);
-      doc.text(`Release Date: ${checklist.releaseDate ? new Date(checklist.releaseDate).toLocaleDateString() : 'TBD'}`, margin + 15, yPosition);
+      doc.text(`Release Date: ${checklist.releaseDate ? formatVicDate(checklist.releaseDate) : 'TBD'}`, margin + 15, yPosition);
       yPosition += 5;
       doc.text(`Status: ${checklist.completed ? 'Completed' : 'In Progress'}`, margin + 15, yPosition);
       yPosition += 10;
@@ -260,5 +261,5 @@ function generateReleaseChecklistPDF(doc: jsPDF, data: any, pageWidth: number, m
   }
   
   // Save the PDF
-  doc.save(`release-checklists-${new Date().toISOString().split('T')[0]}.pdf`);
+  doc.save(`release-checklists-${vicIsoDate()}.pdf`);
 }

@@ -8,6 +8,7 @@ import { MapPin, Send, Loader2, CheckCircle, Clock, ExternalLink, ImageIcon } fr
 import { useToast } from '@/hooks/use-toast';
 import { OsmMap } from '@/components/osm/osm-map';
 import { getPhotoUrl } from '@/lib/photo-url';
+import { formatVicDateTime } from '@/lib/vic-date';
 
 interface PindropSession {
   id: string;
@@ -257,7 +258,7 @@ export function PindropPanel({ callLogId, callerPhone, onDataReceived }: Pindrop
 
             {session.submittedAt && (
               <div className="text-xs text-muted-foreground">
-                Submitted {new Date(session.submittedAt).toLocaleString()}
+                Submitted {formatVicDateTime(session.submittedAt)}
               </div>
             )}
           </>
@@ -357,7 +358,7 @@ export function PindropResultCard({ session }: { session: PindropSession }) {
 
         {session.submittedAt && (
           <div className="text-xs text-muted-foreground">
-            Submitted {new Date(session.submittedAt).toLocaleString()}
+            Submitted {formatVicDateTime(session.submittedAt)}
           </div>
         )}
       </CardContent>

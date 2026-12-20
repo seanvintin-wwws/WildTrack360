@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type ActiveFilter, getLicenceStatus, type LicenceFilter } from "@/lib/carer-report-utils";
+import { formatVicDate } from '@/lib/vic-date';
 
 export interface ContactReportCarer {
   id: string;
@@ -32,7 +33,7 @@ function formatDate(value: string | null) {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" });
+  return date.toLocaleDateString("en-AU", { timeZone: 'Australia/Melbourne', day: "2-digit", month: "short", year: "numeric" });
 }
 
 function formatAddress(carer: ContactReportCarer) {
@@ -197,7 +198,7 @@ export default function CarerContactReportClient({ carers }: { carers: ContactRe
       <section id="carer-contact-print" className="space-y-4">
         <div className="hidden print:block">
           <h1 className="text-2xl font-bold">Carer Contact Details Report</h1>
-          <p className="text-sm text-muted-foreground">Generated {new Date().toLocaleDateString("en-AU")}</p>
+          <p className="text-sm text-muted-foreground">Generated {formatVicDate()}</p>
         </div>
         <Card>
           <CardHeader className="pb-3">

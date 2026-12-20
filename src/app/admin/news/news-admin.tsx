@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { formatVicDate } from '@/lib/vic-date';
 
 interface NewsPost {
   id: string;
@@ -223,8 +224,8 @@ export function NewsAdmin() {
                     <p className="text-xs text-muted-foreground mt-2">
                       {p.authorName ? `By ${p.authorName} · ` : ''}
                       {p.publishedAt
-                        ? `Published ${new Date(p.publishedAt).toLocaleDateString('en-AU')}`
-                        : `Created ${new Date(p.createdAt).toLocaleDateString('en-AU')}`}
+                        ? `Published ${formatVicDate(p.publishedAt)}`
+                        : `Created ${formatVicDate(p.createdAt)}`}
                       {p.emailSentAt && p.recipientCount != null
                         ? ` · emailed ${p.recipientCount} member${p.recipientCount === 1 ? '' : 's'}`
                         : ''}

@@ -27,6 +27,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ArrowRightLeft, Plus, Trash2, AlertTriangle } from "lucide-react";
 import type { AnimalTransfer } from "@/lib/types";
 import { AddressAutocomplete, type AddressDetails } from "@/components/address-autocomplete";
+import { formatVicDate, vicIsoDate } from '@/lib/vic-date';
 
 interface TransfersTabProps {
   animalId: string;
@@ -83,7 +84,7 @@ export function TransfersTab({
   }, [transfers.length, onCountChange]);
 
   const [form, setForm] = useState({
-    transferDate: new Date().toISOString().split("T")[0],
+    transferDate: vicIsoDate(),
     transferType: "INTERNAL_CARER",
     reasonForTransfer: "",
     receivingEntity: "",
@@ -103,7 +104,7 @@ export function TransfersTab({
 
   const resetForm = () => {
     setForm({
-      transferDate: new Date().toISOString().split("T")[0],
+      transferDate: vicIsoDate(),
       transferType: "INTERNAL_CARER",
       reasonForTransfer: "",
       receivingEntity: "",
@@ -201,7 +202,7 @@ export function TransfersTab({
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base flex items-center gap-2">
                     <ArrowRightLeft className="h-4 w-4" />
-                    {new Date(transfer.transferDate).toLocaleDateString("en-AU")}
+                    {formatVicDate(transfer.transferDate)}
                   </CardTitle>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className={TRANSFER_TYPE_COLORS[transfer.transferType] || ""}>

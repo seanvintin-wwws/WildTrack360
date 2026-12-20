@@ -22,7 +22,7 @@ type SortMode = "overdue" | "due";
 
 function formatDateTime(value: string | null) {
   if (!value) return "Not recorded";
-  return new Date(value).toLocaleString("en-AU", {
+  return new Date(value).toLocaleString("en-AU", { timeZone: 'Australia/Melbourne',
     day: "2-digit",
     month: "short",
     year: "numeric",

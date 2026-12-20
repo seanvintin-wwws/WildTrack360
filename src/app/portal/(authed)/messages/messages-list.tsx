@@ -93,7 +93,7 @@ export function MessagesList({
               </p>
               <p className="text-xs text-muted-foreground pt-1">
                 {m.sentByName ? `${m.sentByName} · ` : ''}
-                {new Date(m.createdAt).toLocaleDateString('en-AU', {
+                {new Date(m.createdAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne',
                   day: 'numeric',
                   month: 'long',
                   year: 'numeric',

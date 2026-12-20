@@ -11,6 +11,7 @@ import { FileText } from 'lucide-react';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
+import { formatVicDate } from '@/lib/vic-date';
 
 function formatAmount(cents: number, currency: string) {
   return new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
@@ -88,7 +89,7 @@ export default async function PortalPaymentsPage() {
                 <TableBody>
                   {payments.map((p) => (
                     <TableRow key={p.id}>
-                      <TableCell>{p.createdAt.toLocaleDateString('en-AU')}</TableCell>
+                      <TableCell>{formatVicDate(p.createdAt)}</TableCell>
                       <TableCell>{KIND_LABEL[p.kind] ?? p.kind}</TableCell>
                       <TableCell className="text-right font-mono">
                         {formatAmount(p.amountCents, p.currency)}

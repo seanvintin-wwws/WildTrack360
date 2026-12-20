@@ -34,7 +34,7 @@ function emptyEmailCounts(): Record<MembershipNotificationKind, number> {
 }
 
 function formatDate(d: Date): string {
-  return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
+  return d.toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 // Daily sweep: expire finished membership periods, lapse members no longer

@@ -67,6 +67,7 @@ import {
   type CustomFormRecord,
   type CustomFormVersionRecord,
 } from './custom-form-types';
+import { formatVicDateTime } from '@/lib/vic-date';
 
 // `_persisted` marks fields that round-tripped from the server, so the builder
 // locks `key` editing (exports and sync rely on it) and hides the destructive
@@ -554,7 +555,7 @@ export function CustomFormBuilder({ formId }: { formId: string }) {
                         {version.changeSummary ?? 'Saved form version'}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {new Date(version.createdAt).toLocaleString()}
+                        {formatVicDateTime(version.createdAt)}
                       </p>
                     </div>
                     <Button

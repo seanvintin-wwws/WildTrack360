@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { formatVicDate, formatVicDateTime, vicIsoDate } from '@/lib/vic-date';
 
 interface IncidentDetailClientProps {
   incident: any;
@@ -83,7 +84,7 @@ export default function IncidentDetailClient({ incident, animal }: IncidentDetai
           <div>
             <h1 className="text-3xl font-bold">Incident Report</h1>
             <p className="text-muted-foreground">
-              {incident.type} • {new Date(incident.date).toISOString().split('T')[0]}
+              {incident.type} • {vicIsoDate(incident.date)}
             </p>
           </div>
         </div>
@@ -137,7 +138,7 @@ export default function IncidentDetailClient({ incident, animal }: IncidentDetai
                 </div>
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">Date</label>
-                   <p className="text-lg font-medium">{new Date(incident.date).toLocaleDateString()}</p>
+                   <p className="text-lg font-medium">{formatVicDate(incident.date)}</p>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-muted-foreground">Incident ID</label>
@@ -381,14 +382,14 @@ export default function IncidentDetailClient({ incident, animal }: IncidentDetai
                   <div className="w-2 h-2 bg-blue-600 rounded-full mt-2 flex-shrink-0"></div>
                   <div>
                     <div className="text-sm font-medium">Incident Occurred</div>
-                     <div className="text-xs text-muted-foreground">{new Date(incident.date).toLocaleString()}</div>
+                     <div className="text-xs text-muted-foreground">{formatVicDateTime(incident.date)}</div>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <div className="w-2 h-2 bg-green-600 rounded-full mt-2 flex-shrink-0"></div>
                   <div>
                     <div className="text-sm font-medium">Action Taken</div>
-                       <div className="text-xs text-muted-foreground">{new Date(incident.date).toLocaleString()}</div>
+                       <div className="text-xs text-muted-foreground">{formatVicDateTime(incident.date)}</div>
                   </div>
                 </div>
                 {incident.reportedTo && (
@@ -396,7 +397,7 @@ export default function IncidentDetailClient({ incident, animal }: IncidentDetai
                     <div className="w-2 h-2 bg-purple-600 rounded-full mt-2 flex-shrink-0"></div>
                     <div>
                       <div className="text-sm font-medium">Reported to {incident.reportedTo}</div>
-                       <div className="text-xs text-muted-foreground">{new Date(incident.date).toLocaleString()}</div>
+                       <div className="text-xs text-muted-foreground">{formatVicDateTime(incident.date)}</div>
                     </div>
                   </div>
                 )}

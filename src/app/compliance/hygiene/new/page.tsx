@@ -16,6 +16,7 @@ import { useOrganization } from '@/lib/clerk-client';
 import { getCurrentJurisdiction } from '@/lib/config';
 import { getJurisdictionComplianceConfig } from '@/lib/compliance-rules';
 import { toast } from '@/lib/toast';
+import { vicIsoDate } from '@/lib/vic-date';
 
 export default function NewHygieneLogPage() {
   const router = useRouter();
@@ -27,7 +28,7 @@ export default function NewHygieneLogPage() {
   const [saving, setSaving] = useState(false);
 
   // Form state with validation
-  const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState<string>(vicIsoDate());
   const [carerId, setCarerId] = useState<string>('');
   const [enclosureCleaned, setEnclosureCleaned] = useState<boolean>(false);
   const [ppeUsed, setPpeUsed] = useState<boolean>(false);
