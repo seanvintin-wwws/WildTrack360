@@ -146,7 +146,7 @@ export function ManageReminders({
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     {reminder.createdByName && <span>By {reminder.createdByName}</span>}
                     <span>
-                      {new Date(reminder.createdAt).toLocaleDateString("en-AU", {
+                      {new Date(reminder.createdAt).toLocaleDateString("en-AU", { timeZone: 'Australia/Melbourne',
                         day: "numeric",
                         month: "short",
                         year: "numeric",
@@ -156,7 +156,7 @@ export function ManageReminders({
                       <span className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
                         Expires{" "}
-                        {new Date(reminder.expiresAt).toLocaleString("en-AU", {
+                        {new Date(reminder.expiresAt).toLocaleString("en-AU", { timeZone: 'Australia/Melbourne',
                           day: "numeric",
                           month: "short",
                           year: "numeric",

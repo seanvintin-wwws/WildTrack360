@@ -110,7 +110,7 @@ export function CarerInterestAdmin() {
                           {i.email}{i.phone ? ` · ${i.phone}` : ''}
                         </div>
                         <div className="text-xs text-muted-foreground mt-0.5">
-                          {new Date(i.createdAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}
+                          {new Date(i.createdAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', day: 'numeric', month: 'short', year: 'numeric' })}
                         </div>
                       </div>
                       <Select value={i.status} onValueChange={(v) => setStatus(i.id, v as Status)}>

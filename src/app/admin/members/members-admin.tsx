@@ -35,6 +35,7 @@ import { GiftDialog } from './gift-dialog';
 import { TiersAdmin } from './tiers-admin';
 import { OnboardingChecklist } from './onboarding-checklist';
 import { useSearchParams } from 'next/navigation';
+import { formatVicDate } from '@/lib/vic-date';
 
 interface Member {
   id: string;
@@ -261,7 +262,7 @@ export function MembersAdmin() {
       ),
       cell: ({ row }) => {
         const d = new Date(row.original.joinedAt);
-        return Number.isFinite(d.getTime()) ? d.toLocaleDateString('en-AU') : '—';
+        return Number.isFinite(d.getTime()) ? formatVicDate(d) : '—';
       },
       sortingFn: (a, b) => {
         const at = new Date(a.original.joinedAt).getTime();

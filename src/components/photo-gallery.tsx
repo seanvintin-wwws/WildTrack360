@@ -119,7 +119,7 @@ export default function PhotoGallery({
                       )}
                     </div>
                     <div className="mt-2 text-sm text-muted-foreground">
-                        <p className="font-semibold">{new Date(photo.date).toLocaleDateString('en-AU', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                        <p className="font-semibold">{new Date(photo.date).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: 'long', day: 'numeric' })}</p>
                         <p>{photo.description}</p>
                     </div>
                   </div>

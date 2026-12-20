@@ -29,6 +29,7 @@ import type { PermanentCareApplication } from "@/lib/types";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { uploadPdf } from "@/lib/upload-client";
 import { AddressAutocomplete, type AddressDetails } from "@/components/address-autocomplete";
+import { formatVicDate } from '@/lib/vic-date';
 
 interface PermanentCareTabProps {
   animalId: string;
@@ -373,7 +374,7 @@ export function PermanentCareTab({
                 {app.npwsApprovalNumber && (
                   <div className="p-2 bg-green-50 rounded border border-green-200 text-sm">
                     <span className="font-medium text-green-800">NPWS Approval:</span>{" "}
-                    {app.npwsApprovalNumber} ({app.npwsApprovalDate ? new Date(app.npwsApprovalDate).toLocaleDateString("en-AU") : ""})
+                    {app.npwsApprovalNumber} ({app.npwsApprovalDate ? formatVicDate(app.npwsApprovalDate) : ""})
                   </div>
                 )}
 
@@ -393,9 +394,9 @@ export function PermanentCareTab({
                 )}
 
                 <div className="text-xs text-muted-foreground">
-                  Created {new Date(app.createdAt).toLocaleDateString("en-AU")}
-                  {app.submittedAt && ` | Submitted ${new Date(app.submittedAt).toLocaleDateString("en-AU")}`}
-                  {app.reviewedAt && ` | Reviewed ${new Date(app.reviewedAt).toLocaleDateString("en-AU")}`}
+                  Created {formatVicDate(app.createdAt)}
+                  {app.submittedAt && ` | Submitted ${formatVicDate(app.submittedAt)}`}
+                  {app.reviewedAt && ` | Reviewed ${formatVicDate(app.reviewedAt)}`}
                 </div>
 
                 {/* Action buttons */}

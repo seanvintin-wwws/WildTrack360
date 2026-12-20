@@ -35,6 +35,7 @@ import {
   readApiError,
   type CustomFormRecord,
 } from '@/components/forms/custom-form-types';
+import { formatVicDateTime } from '@/lib/vic-date';
 
 interface Props {
   canManage: boolean;
@@ -174,7 +175,7 @@ export function FormsListClient({ canManage, canViewSubmissions }: Props) {
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  v{form.currentVersion} · Updated {new Date(form.updatedAt).toLocaleString()}
+                  v{form.currentVersion} · Updated {formatVicDateTime(form.updatedAt)}
                 </p>
                 <div className="mt-auto flex flex-wrap gap-2">
                   {form.status === 'published' && (

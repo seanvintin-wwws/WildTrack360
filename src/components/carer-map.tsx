@@ -221,7 +221,7 @@ export default function CarerMap({ initialSpeciesFilter, onSelectCarer }: CarerM
               </div>
             )}
             <div className="text-xs text-gray-400">
-              {new Date(report.dateTime).toLocaleDateString('en-AU', {
+              {new Date(report.dateTime).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne',
                 day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
               })}
             </div>

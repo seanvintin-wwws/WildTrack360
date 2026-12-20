@@ -9,6 +9,7 @@ import { useOrganization } from '@/lib/clerk-client';
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import jsPDF from 'jspdf';
+import { formatVicDate, vicIsoDate } from '@/lib/vic-date';
 
 export default function HygieneLogPage() {
   const [data, setData] = useState<any>(null);
@@ -132,7 +133,7 @@ export default function HygieneLogPage() {
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
-              a.download = `hygiene-logs-${new Date().toISOString().split('T')[0]}.csv`;
+              a.download = `hygiene-logs-${vicIsoDate()}.csv`;
               document.body.appendChild(a);
               a.click();
               document.body.removeChild(a);
@@ -161,7 +162,7 @@ export default function HygieneLogPage() {
               yPosition += 15;
               doc.setFontSize(12);
               doc.setFont('helvetica', 'normal');
-              doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+              doc.text(`Generated: ${formatVicDate()}`, pageWidth / 2, yPosition, { align: 'center' });
               
               yPosition += 20;
               
@@ -226,7 +227,7 @@ export default function HygieneLogPage() {
                 
                 xPos = margin;
                 doc.setFont('helvetica', 'normal');
-                 doc.text(new Date(log.date).toISOString().split('T')[0], xPos, yPosition);
+                 doc.text(vicIsoDate(log.date), xPos, yPosition);
                 xPos += colWidths[0];
                 doc.text(getCarerName(log.carerId), xPos, yPosition);
                 xPos += colWidths[1];
@@ -252,7 +253,7 @@ export default function HygieneLogPage() {
               doc.text('For questions or concerns, please contact your compliance coordinator.', margin, yPosition);
               
               // Save the PDF
-              doc.save(`hygiene-logs-${new Date().toISOString().split('T')[0]}.pdf`);
+              doc.save(`hygiene-logs-${vicIsoDate()}.pdf`);
             }}
           >
             <Download className="h-4 w-4 mr-2" />
@@ -411,7 +412,7 @@ export default function HygieneLogPage() {
               <h4 className="font-semibold mb-4">Today&apos;s Entries</h4>
               <div className="space-y-3">
                 {hygieneLogs
-                  .filter((log: any) => log.date === new Date().toISOString().split('T')[0])
+                  .filter((log: any) => vicIsoDate(log.date) === vicIsoDate())
                   .map((log: any) => {
                     const complianceScore = getComplianceScore(log);
                     const complianceStatus = getComplianceStatus(complianceScore);
@@ -435,7 +436,7 @@ export default function HygieneLogPage() {
                       </div>
                     );
                   })}
-                {hygieneLogs.filter((log: any) => log.date === new Date().toISOString().split('T')[0]).length === 0 && (
+                {hygieneLogs.filter((log: any) => vicIsoDate(log.date) === vicIsoDate()).length === 0 && (
                   <div className="text-center py-4 text-muted-foreground">
                     No entries for today
                   </div>
@@ -448,7 +449,7 @@ export default function HygieneLogPage() {
                 {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => {
                   const dayLogs = hygieneLogs.filter((log: any) => {
                     const logDate = new Date(log.date);
-                    const dayName = logDate.toLocaleDateString('en-US', { weekday: 'long' });
+                    const dayName = logDate.toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'long' });
                     return dayName === day;
                   });
                   const avgScore = dayLogs.length > 0 

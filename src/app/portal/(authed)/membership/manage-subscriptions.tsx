@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { SquareCheckout } from '@/components/portal/square-checkout';
+import { formatVicDate } from '@/lib/vic-date';
 
 interface Subscription {
   id: string;
@@ -106,7 +107,7 @@ export function ManageSubscriptions() {
                 <div className="text-sm text-muted-foreground">
                   {formatAmount(sub.amountCents, sub.currency)} ·{' '}
                   {sub.interval === 'MONTHLY' ? 'monthly' : 'annually'} · next charge{' '}
-                  {new Date(sub.nextChargeAt).toLocaleDateString('en-AU')}
+                  {formatVicDate(sub.nextChargeAt)}
                 </div>
               </div>
               <Badge variant="outline" className={STATUS_COLORS[sub.status]}>

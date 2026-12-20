@@ -9,6 +9,7 @@ import { prisma } from '@/lib/prisma';
 import { redirect } from "next/navigation";
 import { ExportPDFButton } from "@/components/export-pdf-button";
 import { getServerJurisdiction, getServerJurisdictionConfig } from '@/lib/server-config';
+import { formatVicDate } from '@/lib/vic-date';
 
 export default async function ReleaseChecklistPage() {
   const { userId, orgId } = await auth();
@@ -152,7 +153,7 @@ export default async function ReleaseChecklistPage() {
                       <span className="font-medium">{animal.name}</span>
                       <span className="text-muted-foreground ml-2">- {animal.species}</span>
                       <div className="text-sm text-muted-foreground">
-                        In care since {new Date(animal.dateFound).toLocaleDateString()}
+                        In care since {formatVicDate(animal.dateFound)}
                       </div>
                     </div>
                     {checklist ? (
@@ -211,14 +212,14 @@ export default async function ReleaseChecklistPage() {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Calendar className="h-4 w-4 text-muted-foreground" />
-                        {new Date(checklist.createdAt).toLocaleDateString()}
+                        {formatVicDate(checklist.createdAt)}
                       </div>
                     </TableCell>
                     <TableCell>
                       {checklist.releaseDate ? (
                         <div className="flex items-center gap-2">
                           <CheckCircle className="h-4 w-4 text-green-600" />
-                          {new Date(checklist.releaseDate).toLocaleDateString()}
+                          {formatVicDate(checklist.releaseDate)}
                         </div>
                       ) : (
                         <span className="text-muted-foreground">TBD</span>

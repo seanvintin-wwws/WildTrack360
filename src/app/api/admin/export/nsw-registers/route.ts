@@ -6,8 +6,9 @@ import { logAudit } from '@/lib/audit'
 import ExcelJS from 'exceljs'
 import { route } from '@/lib/openapi/route'
 import { nswRegistersExportContract } from '../../openapi'
+import { vicIsoDate } from '@/lib/vic-date';
 
-const fmtDate = (d: Date | null | undefined) => (d ? d.toISOString().split('T')[0] : '')
+const fmtDate = (d: Date | null | undefined) => (d ? vicIsoDate(d) : '')
 
 function styleHeaderRow(sheet: ExcelJS.Worksheet) {
   const headerRow = sheet.getRow(1)
@@ -76,7 +77,7 @@ export const GET = route(nswRegistersExportContract, async ({ query }) => {
       }
 
       const buffer = await workbook.xlsx.writeBuffer()
-      const today = new Date().toISOString().split('T')[0]
+      const today = vicIsoDate()
       logAudit({ userId, orgId, action: 'EXPORT', entity: 'NSWRegisterExport', metadata: { format: 'xlsx', register, transfers: transfers.length, applications: applications.length } })
       return new NextResponse(buffer, { status: 200, headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="nsw-${register}-register-${today}.xlsx"` } })
     }
@@ -94,7 +95,7 @@ export const GET = route(nswRegistersExportContract, async ({ query }) => {
       csvContent += toCsv(headers, rows)
     }
 
-    const today = new Date().toISOString().split('T')[0]
+    const today = vicIsoDate()
     logAudit({ userId, orgId, action: 'EXPORT', entity: 'NSWRegisterExport', metadata: { format: 'csv', register, transfers: transfers.length, applications: applications.length } })
     return new NextResponse(csvContent, { status: 200, headers: { 'Content-Type': 'text/csv', 'Content-Disposition': `attachment; filename="nsw-${register}-register-${today}.csv"` } })
   } catch (err) {

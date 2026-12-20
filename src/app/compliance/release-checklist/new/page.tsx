@@ -19,6 +19,7 @@ import { LocationPicker } from '@/components/location-picker';
 import { distanceMetres } from '@/lib/release-clearance';
 import LocationMap from '@/components/location-map';
 import { toast } from '@/lib/toast';
+import { vicIsoDate } from '@/lib/vic-date';
 
 /** Today's date as yyyy-mm-dd in the browser's own time zone (not UTC). */
 function todayLocal(): string {
@@ -508,7 +509,7 @@ function NewReleaseChecklistForm() {
                 <div className="space-y-1 text-sm">
                   <div><strong>Name:</strong> {selectedAnimal.name}</div>
                   <div><strong>Species:</strong> {selectedAnimal.species}</div>
-                  <div><strong>Date Found:</strong> {new Date(selectedAnimal.dateFound).toISOString().split('T')[0]}</div>
+                  <div><strong>Date Found:</strong> {vicIsoDate(selectedAnimal.dateFound)}</div>
                   <div><strong>Status:</strong> {selectedAnimal.status}</div>
                 </div>
               </div>

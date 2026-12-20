@@ -25,7 +25,7 @@ export async function sendPaymentReceiptEmail(paymentId: string, orgId: string):
   const thankYou = resolveThankYouMessage(data.thankYouMessage, donorName);
 
   const amountFormatted = formatAmountCents(payment.amountCents, payment.currency);
-  const dateFormatted = new Date(payment.createdAt).toLocaleDateString('en-AU', {
+  const dateFormatted = new Date(payment.createdAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne',
     day: '2-digit',
     month: 'long',
     year: 'numeric',

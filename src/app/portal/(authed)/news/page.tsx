@@ -38,7 +38,7 @@ export default async function PortalNewsPage() {
                 <CardTitle className="text-lg">{p.title}</CardTitle>
                 <p className="text-xs text-muted-foreground">
                   {p.authorName ? `${p.authorName} · ` : ''}
-                  {p.publishedAt ? new Date(p.publishedAt).toLocaleDateString('en-AU', {
+                  {p.publishedAt ? new Date(p.publishedAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne',
                     day: 'numeric', month: 'long', year: 'numeric',
                   }) : ''}
                 </p>

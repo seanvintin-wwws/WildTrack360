@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Download, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { vicIsoDate } from '@/lib/vic-date';
 
 /**
  * One button that produces the DEECA Wildlife Shelter Record Sheet.
@@ -43,7 +44,7 @@ export function VicRecordSheetExport({ variant = 'card' }: VicRecordSheetExportP
       const a = document.createElement("a");
       a.href = url;
       a.download = `wildlife-shelter-record-sheet-${
-        new Date().toISOString().split("T")[0]
+        vicIsoDate()
       }.xlsx`;
       a.click();
       URL.revokeObjectURL(url);

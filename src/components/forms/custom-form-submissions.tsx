@@ -35,6 +35,7 @@ import {
   type CustomFormRecord,
   type CustomFormSubmissionRecord,
 } from './custom-form-types';
+import { formatVicDateTime } from '@/lib/vic-date';
 
 interface Props {
   formId: string;
@@ -208,7 +209,7 @@ export function CustomFormSubmissions({ formId, canViewSubmissions }: Props) {
                 {submissions.map((submission) => (
                   <TableRow key={submission.id}>
                     <TableCell className="whitespace-nowrap">
-                      {new Date(submission.observedAt).toLocaleString()}
+                      {formatVicDateTime(submission.observedAt)}
                     </TableCell>
                     <TableCell className="hidden max-w-40 md:table-cell">
                       <span className="block truncate text-xs">
@@ -284,7 +285,7 @@ export function CustomFormSubmissions({ formId, canViewSubmissions }: Props) {
             <div className="space-y-4 text-sm">
               <dl className="grid gap-3 sm:grid-cols-2">
                 <DetailItem label="Observed at">
-                  {new Date(selected.observedAt).toLocaleString()}
+                  {formatVicDateTime(selected.observedAt)}
                 </DetailItem>
                 <DetailItem label="Submitted by">
                   <span className="break-all text-xs">

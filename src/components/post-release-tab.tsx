@@ -28,6 +28,7 @@ import type { PostReleaseMonitoring } from "@/lib/types";
 import { getPhotoUrl } from "@/lib/photo-url";
 import { PHOTO_ACCEPT, preparePhotoForUpload, readPreview, readUploadError } from "@/lib/upload-client";
 import { LocationPicker } from "@/components/location-picker";
+import { formatVicDate, vicIsoDate } from '@/lib/vic-date';
 
 interface PostReleaseTabProps {
   animalId: string;
@@ -72,7 +73,7 @@ export function PostReleaseTab({
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState({
-    date: new Date().toISOString().split("T")[0],
+    date: vicIsoDate(),
     time: "",
     location: "",
     latitude: "",
@@ -88,7 +89,7 @@ export function PostReleaseTab({
 
   const resetForm = () => {
     setForm({
-      date: new Date().toISOString().split("T")[0],
+      date: vicIsoDate(),
       time: "",
       location: "",
       latitude: "",
@@ -250,7 +251,7 @@ export function PostReleaseTab({
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-base flex items-center gap-2">
                       <Binoculars className="h-4 w-4" />
-                      {new Date(record.date).toLocaleDateString("en-AU")}
+                      {formatVicDate(record.date)}
                       {record.time && (
                         <span className="text-sm font-normal text-muted-foreground">
                           at {record.time}

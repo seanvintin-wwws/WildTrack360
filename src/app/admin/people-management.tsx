@@ -52,6 +52,7 @@ import { toast } from '@/lib/toast';
 import { SpeciesGroupBadges } from './species-group-badges';
 import type { OrgMemberWithAssignments, SpeciesGroupWithCoordinators, EnrichedCarer } from '@/lib/types';
 import { AddressAutocomplete, type AddressDetails } from '@/components/address-autocomplete';
+import { formatVicDate } from '@/lib/vic-date';
 
 const MAX_USERS = 20;
 
@@ -535,7 +536,7 @@ export function PeopleManagement() {
                       </div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {new Date(invitation.createdAt).toLocaleDateString()}
+                      {formatVicDate(invitation.createdAt)}
                     </TableCell>
                     <TableCell className="text-right">
                       <AlertDialog>

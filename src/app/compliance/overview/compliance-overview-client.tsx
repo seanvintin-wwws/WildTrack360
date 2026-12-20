@@ -27,6 +27,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import jsPDF from 'jspdf';
+import { formatVicDate, vicIsoDate } from '@/lib/vic-date';
 
 interface ComplianceOverviewClientProps {
   jurisdiction: string;
@@ -172,7 +173,7 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
               yPosition += 15;
               doc.setFontSize(12);
               doc.setFont('helvetica', 'normal');
-              doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+              doc.text(`Generated: ${formatVicDate()}`, pageWidth / 2, yPosition, { align: 'center' });
               
               yPosition += 20;
               
@@ -297,7 +298,7 @@ export default function ComplianceOverviewClient({ jurisdiction, organizationId 
               doc.text('For questions or concerns, please contact your compliance coordinator.', margin, yPosition);
               
               // Save the PDF
-              doc.save(`compliance-report-${new Date().toISOString().split('T')[0]}.pdf`);
+              doc.save(`compliance-report-${vicIsoDate()}.pdf`);
             }}
           >
             <FileText className="h-4 w-4 mr-2" />

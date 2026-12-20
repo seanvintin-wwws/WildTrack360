@@ -10,6 +10,7 @@ import { PassThrough } from 'stream';
 import { route } from '@/lib/openapi/route';
 import { dataExportContract } from '../openapi';
 import { resolveClerkUserEmailMap } from '@/lib/clerk-user-display';
+import { vicIsoDate } from '@/lib/vic-date';
 
 // Helper formatters
 const fmtDate = (d: Date | null | undefined) => (d ? d.toISOString() : '');
@@ -929,7 +930,7 @@ export const GET = route(dataExportContract, async () => {
       collectJsonKeys(pr.photos, 'post-release-photos', `post-release-${pr.id.slice(-6)}`);
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = vicIsoDate();
     const zipFilename = `wildtrack360-export-${today}.zip`;
     const archive = archiver('zip', { zlib: { level: 5 } });
     const passthrough = new PassThrough();

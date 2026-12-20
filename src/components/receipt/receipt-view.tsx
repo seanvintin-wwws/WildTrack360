@@ -52,7 +52,7 @@ export function ReceiptView({ data }: { data: ReceiptData }) {
         </div>
         <div>
           <div className="label">Date issued</div>
-          <div>{issuedAt.toLocaleDateString('en-AU', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
+          <div>{issuedAt.toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', day: '2-digit', month: 'long', year: 'numeric' })}</div>
         </div>
         <div className="col-span-2">
           <div className="label">Issued to</div>

@@ -35,6 +35,7 @@ import type {
   AnimalReminder,
   ReleaseChecklist,
 } from "@/lib/types";
+import { formatVicDate } from '@/lib/vic-date';
 
 // A unified timeline event that all record types are mapped into
 export interface TimelineEvent {
@@ -242,7 +243,7 @@ function mapReminders(reminders: AnimalReminder[]): TimelineEvent[] {
     color: "yellow",
     metadata: {
       "Created by": r.createdByName || undefined,
-      Expires: r.expiresAt ? new Date(r.expiresAt).toLocaleDateString("en-AU") : undefined,
+      Expires: r.expiresAt ? formatVicDate(r.expiresAt) : undefined,
     },
   }));
 }
@@ -397,7 +398,7 @@ export default function CombinedTimeline({
                         </Badge>
                       </div>
                       <time className="text-sm text-muted-foreground">
-                        {event.date.toLocaleString("en-AU", {
+                        {event.date.toLocaleString("en-AU", { timeZone: 'Australia/Melbourne',
                           year: "numeric",
                           month: "long",
                           day: "numeric",

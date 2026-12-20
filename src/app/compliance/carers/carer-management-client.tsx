@@ -8,6 +8,7 @@ import { Users, Calendar, AlertTriangle, CheckCircle, Download, Mail, ArrowLeft,
 import Link from "next/link";
 import jsPDF from 'jspdf';
 import { latestTraining } from '@/lib/carer-training';
+import { formatVicDate, vicIsoDate } from '@/lib/vic-date';
 
 interface CarerManagementClientProps {
   carers: any[];
@@ -47,7 +48,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
     yPosition += 15;
     doc.setFontSize(12);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth / 2, yPosition, { align: 'center' });
+    doc.text(`Generated: ${formatVicDate()}`, pageWidth / 2, yPosition, { align: 'center' });
     
     yPosition += 20;
     
@@ -218,7 +219,7 @@ export default function CarerManagementClient({ carers }: CarerManagementClientP
     doc.text('• Species-specific training is required for specialisations', margin, yPosition);
     
     // Save the PDF
-    doc.save(`carer-authorisations-${new Date().toISOString().split('T')[0]}.pdf`);
+    doc.save(`carer-authorisations-${vicIsoDate()}.pdf`);
   };
 
   return (

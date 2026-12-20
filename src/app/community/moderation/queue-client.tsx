@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatVicDateTime } from '@/lib/vic-date';
 
 interface TargetContent {
   title: string | null;
@@ -202,7 +203,7 @@ export function CommunityModerationQueue() {
                     </Badge>
                   ))}
                   <time className="ml-auto text-xs text-muted-foreground">
-                    {new Date(job.createdAt).toLocaleString('en-AU')}
+                    {formatVicDateTime(job.createdAt)}
                   </time>
                 </div>
                 {job.title && <h3 className="mt-4 text-lg font-semibold">{job.title}</h3>}

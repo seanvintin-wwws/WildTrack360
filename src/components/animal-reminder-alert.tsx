@@ -62,7 +62,7 @@ export function AnimalReminderAlert({ reminders, animalName }: AnimalReminderAle
                   <span>By {reminder.createdByName}</span>
                 )}
                 <span>
-                  {new Date(reminder.createdAt).toLocaleString("en-AU", {
+                  {new Date(reminder.createdAt).toLocaleString("en-AU", { timeZone: 'Australia/Melbourne',
                     day: "numeric",
                     month: "short",
                     year: "numeric",
@@ -74,7 +74,7 @@ export function AnimalReminderAlert({ reminders, animalName }: AnimalReminderAle
                   <span className="flex items-center gap-1">
                     <Clock className="h-3 w-3" />
                     Expires{" "}
-                    {new Date(reminder.expiresAt).toLocaleDateString("en-AU", {
+                    {new Date(reminder.expiresAt).toLocaleDateString("en-AU", { timeZone: 'Australia/Melbourne',
                       day: "numeric",
                       month: "short",
                       year: "numeric",

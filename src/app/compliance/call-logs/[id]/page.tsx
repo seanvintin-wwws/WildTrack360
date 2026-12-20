@@ -9,6 +9,7 @@ import { redirect, notFound } from 'next/navigation';
 import { CallLogPindropSection } from './pindrop-section';
 import { CloseCallButton } from './close-call-button';
 import { resolveClerkUserEmailMap } from '@/lib/clerk-user-display';
+import { formatVicDate } from '@/lib/vic-date';
 
 export default async function CallLogDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -62,7 +63,7 @@ export default async function CallLogDetailPage({ params }: { params: Promise<{ 
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-bold">Call Details</h1>
             <p className="text-sm sm:text-base text-muted-foreground">
-              Call from {callLog.callerName} — {new Date(callLog.dateTime).toLocaleDateString()}
+              Call from {callLog.callerName} — {formatVicDate(callLog.dateTime)}
             </p>
           </div>
         </div>
@@ -135,8 +136,8 @@ export default async function CallLogDetailPage({ params }: { params: Promise<{ 
               <div>
                 <div className="text-sm text-muted-foreground">Date/Time</div>
                 <div className="font-medium">
-                  {new Date(callLog.dateTime).toLocaleDateString()} at{' '}
-                  {new Date(callLog.dateTime).toLocaleTimeString([], {
+                  {formatVicDate(callLog.dateTime)} at{' '}
+                  {new Date(callLog.dateTime).toLocaleTimeString([], { timeZone: 'Australia/Melbourne',
                     hour: '2-digit',
                     minute: '2-digit',
                   })}

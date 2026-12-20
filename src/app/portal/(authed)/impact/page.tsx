@@ -19,7 +19,7 @@ export default async function PortalImpactPage() {
   if (!session) redirect('/portal/no-membership');
 
   const impact = await getMemberImpact(session.member.clerkOrganizationId, session.member);
-  const memberSince = new Date(impact.member.memberSince).toLocaleDateString('en-AU', {
+  const memberSince = new Date(impact.member.memberSince).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne',
     month: 'long',
     year: 'numeric',
   });
@@ -133,7 +133,7 @@ export default async function PortalImpactPage() {
                   </div>
                   {a.dateReleased && (
                     <span className="text-xs text-muted-foreground">
-                      {new Date(a.dateReleased).toLocaleDateString('en-AU', {
+                      {new Date(a.dateReleased).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne',
                         month: 'short',
                         year: 'numeric',
                       })}

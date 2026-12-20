@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
+import { formatVicDateTime } from '@/lib/vic-date';
 
 interface PaymentRow {
   id: string;
@@ -139,7 +140,7 @@ export function PaymentsAdmin() {
                       const memberLabel = r.member ? `${r.member.firstName} ${r.member.lastName}` : null;
                       return (
                         <TableRow key={r.id}>
-                          <TableCell>{new Date(r.createdAt).toLocaleString('en-AU')}</TableCell>
+                          <TableCell>{formatVicDateTime(r.createdAt)}</TableCell>
                           <TableCell>{KIND_LABEL[r.kind] ?? r.kind}</TableCell>
                           <TableCell>{donorLabel ?? memberLabel ?? '—'}</TableCell>
                           <TableCell className="text-right font-mono">

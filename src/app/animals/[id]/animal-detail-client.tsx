@@ -367,7 +367,7 @@ export default function AnimalDetailClient({
                     </div>
                     <div className="flex items-center gap-2">
                       <CalendarDays className="h-5 w-5 text-primary"/>
-                      <span className="font-semibold">Date Found:</span> {new Date(animal.dateFound).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                      <span className="font-semibold">Date Found:</span> {new Date(animal.dateFound).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: 'long', day: 'numeric' })}
                     </div>
                   </div>
                   
@@ -418,7 +418,7 @@ export default function AnimalDetailClient({
                       )}
                       {(animal.dateReleased || releaseChecklist?.releaseDate) && (
                         <p className="text-sm text-green-600 mt-1">
-                          Released on: {new Date(animal.dateReleased || releaseChecklist.releaseDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                          Released on: {new Date(animal.dateReleased || releaseChecklist.releaseDate).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: 'long', day: 'numeric' })}
                         </p>
                       )}
                       {animal.releaseNotes && (
@@ -455,13 +455,13 @@ export default function AnimalDetailClient({
                       {animal.dateOfBirth && (
                         <div className="flex items-start gap-2">
                           <span className="font-medium text-muted-foreground">Date of Birth:</span>
-                          <span>{new Date(animal.dateOfBirth).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                          <span>{new Date(animal.dateOfBirth).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: 'long', day: 'numeric' })}</span>
                         </div>
                       )}
                       {animal.outcomeDate && (
                         <div className="flex items-start gap-2">
                           <span className="font-medium text-muted-foreground">Outcome Date:</span>
-                          <span>{new Date(animal.outcomeDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                          <span>{new Date(animal.outcomeDate).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: 'long', day: 'numeric' })}</span>
                         </div>
                       )}
                       {animal.outcome && (
@@ -697,7 +697,7 @@ export default function AnimalDetailClient({
                     {/* Release Information */}
                     <div className="space-y-2">
                       <p className="text-sm text-green-700">
-                        Released on {animal.dateReleased ? new Date(animal.dateReleased).toLocaleDateString('en-AU', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Unknown date'}
+                        Released on {animal.dateReleased ? new Date(animal.dateReleased).toLocaleDateString('en-AU', { timeZone: 'Australia/Melbourne', year: 'numeric', month: 'long', day: 'numeric' }) : 'Unknown date'}
                       </p>
                       {(animal.releaseLocation || releaseChecklist?.releaseLocation) && (
                         <p className="text-sm text-green-700">

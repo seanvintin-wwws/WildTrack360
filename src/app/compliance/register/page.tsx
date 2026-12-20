@@ -14,10 +14,7 @@ import jsPDF from 'jspdf';
 import { getCurrentJurisdiction, getJurisdictionConfig } from '@/lib/config';
 import { AddAnimalDialog } from '@/components/add-animal-dialog';
 import { useRouter } from 'next/navigation';
-
-// Victorian date (dd/mm/yyyy), whatever the viewer's computer is set to
-const vicDate = (d: string | Date) =>
-  new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Melbourne', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(d));
+import { formatVicDate, vicIsoDate } from '@/lib/vic-date';
 
 export default function WildlifeRegisterPage() {
   const jurisdiction = getCurrentJurisdiction();
@@ -148,7 +145,7 @@ export default function WildlifeRegisterPage() {
                   animal.sex || '',
                   animal.ageClass || '',
                   animal.rescueLocation,
-                  vicDate(animal.dateFound),
+                  formatVicDate(animal.dateFound),
                   carerOptions.find((c: any) => c.value === animal.carerId)?.label || '',
                   animal.status
                 ])
@@ -158,7 +155,7 @@ export default function WildlifeRegisterPage() {
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
-              a.download = `wildlife-register-${new Date().toISOString().split('T')[0]}.csv`;
+              a.download = `wildlife-register-${vicIsoDate()}.csv`;
               document.body.appendChild(a);
               a.click();
               document.body.removeChild(a);
@@ -187,7 +184,7 @@ export default function WildlifeRegisterPage() {
               yPosition += 15;
               doc.setFontSize(12);
               doc.setFont('helvetica', 'normal');
-              doc.text(`Generated: ${vicDate(new Date())}`, pageWidth / 2, yPosition, { align: 'center' });
+              doc.text(`Generated: ${formatVicDate(new Date())}`, pageWidth / 2, yPosition, { align: 'center' });
               
               yPosition += 20;
               
@@ -258,7 +255,7 @@ export default function WildlifeRegisterPage() {
                 xPos += colWidths[4];
                 doc.text(String(animal.rescueLocation || '').substring(0, 20), xPos, yPosition);
                 xPos += colWidths[5];
-                doc.text(vicDate(animal.dateFound), xPos, yPosition);
+                doc.text(formatVicDate(animal.dateFound), xPos, yPosition);
                 xPos += colWidths[6];
                 doc.text(String(carerOptions.find((c: any) => c.value === animal.carerId)?.label || ''), xPos, yPosition);
                 xPos += colWidths[7];
@@ -282,7 +279,7 @@ export default function WildlifeRegisterPage() {
               doc.text('For questions or concerns, please contact your compliance coordinator.', margin, yPosition);
               
               // Save the PDF
-              doc.save(`wildlife-register-${new Date().toISOString().split('T')[0]}.pdf`);
+              doc.save(`wildlife-register-${vicIsoDate()}.pdf`);
             }}
           >
             <Download className="h-4 w-4 mr-2" />
@@ -439,7 +436,7 @@ export default function WildlifeRegisterPage() {
                   <TableCell className="max-w-[200px] truncate">
                     {animal.rescueLocation}
                   </TableCell>
-                  <TableCell>{vicDate(animal.dateFound)}</TableCell>
+                  <TableCell>{formatVicDate(animal.dateFound)}</TableCell>
                   <TableCell>{carerOptions.find((c: any) => c.value === animal.carerId)?.label || ''}</TableCell>
                   <TableCell>
                     <Badge 

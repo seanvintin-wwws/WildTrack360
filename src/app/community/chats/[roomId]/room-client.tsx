@@ -173,7 +173,7 @@ export function CommunityChatRoom({ roomId, canWrite }: { roomId: string; canWri
                     <span className="text-muted-foreground">{message.author.organisationName}</span>
                   )}
                   <time className="text-muted-foreground">
-                    {new Date(message.createdAt).toLocaleTimeString('en-AU', {
+                    {new Date(message.createdAt).toLocaleTimeString('en-AU', { timeZone: 'Australia/Melbourne',
                       hour: 'numeric',
                       minute: '2-digit',
                     })}
