@@ -1,3 +1,4 @@
+import { getUserRole, hasPermission } from '@/lib/rbac'
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/clerk-server'
 import { getEnrichedCarers } from '@/lib/carer-helpers'
@@ -49,6 +50,11 @@ export const GET = route(carerMapContract, async () => {
   const { userId, orgId } = await auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+  // Home addresses and phone numbers: coordinators and admins only, the same
+  // people who can open the map page under /compliance.
+  if (!hasPermission(await getUserRole(userId, orgId), 'carer:view_workload')) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
 
   try {
     const carers = await getEnrichedCarers(orgId)

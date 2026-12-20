@@ -4,6 +4,7 @@ import { buildWallyTools, type WallyToolContext } from './tools';
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     speciesGrowthReference: { findMany: vi.fn() },
+    carerTraining: { findMany: vi.fn(async () => []) },
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn({})),
   },
 }));
@@ -76,6 +77,13 @@ describe('buildWallyTools', () => {
     });
     expect(createAnimal).toHaveBeenCalledOnce();
     expect((createAnimal as ReturnType<typeof vi.fn>).mock.calls[0][0].carerId).toBe('user_1');
+  });
+
+  it("limits a carer's training-record list to their own", async () => {
+    const tools = buildWallyTools(contextFor('CARER'));
+    await getTool(tools, 'list_training_records').execute({ carerEmail: 'other@example.com' });
+    const findMany = prisma.carerTraining.findMany as ReturnType<typeof vi.fn>;
+    expect(findMany.mock.calls[0][0].where.carerId).toBe('user_1');
   });
 
   it('blocks the carer list and report queries for carers', async () => {

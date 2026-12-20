@@ -14,6 +14,12 @@ const { mockAuth, mockPrisma, mockLogAudit, mockClerkClient } = vi.hoisted(() =>
 vi.mock('@/lib/clerk-server', () => ({ auth: mockAuth, clerkClient: mockClerkClient }));
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
 vi.mock('@/lib/audit', () => ({ logAudit: mockLogAudit }));
+const mockRole = vi.hoisted(() => ({ value: 'COORDINATOR' }));
+vi.mock('@/lib/rbac', () => ({
+  getUserRole: vi.fn(async () => mockRole.value),
+  hasPermission: (role: string, perm: string) =>
+    perm === 'carer:view_workload' ? !['CARER', 'CARER_ALL'].includes(role) : true,
+}));
 
 import { GET, POST } from './route';
 
@@ -91,5 +97,21 @@ describe('POST /api/call-logs', () => {
     const body = await res.json();
     expect(body.id).toBe('log-1');
     expect(body.callerName).toBe('Jane Smith');
+  });
+});
+
+describe('/api/call-logs for carers', () => {
+  beforeEach(() => {
+    mockAuth.mockResolvedValue({ userId: 'user-1', orgId: 'org-1' });
+  });
+
+  it('refuses a carer: these records are for coordinators and admins', async () => {
+    mockRole.value = 'CARER';
+    try {
+      const res = await GET(new Request('http://t.localhost/api/call-logs'), { params: Promise.resolve({}) } as never);
+      expect(res.status).toBe(403);
+    } finally {
+      mockRole.value = 'COORDINATOR';
+    }
   });
 });

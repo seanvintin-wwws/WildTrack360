@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/lib/clerk-server';
 import { logAudit } from '@/lib/audit';
@@ -9,6 +10,8 @@ export const GET = route(getIncidentContract, async ({ params }) => {
   const { id } = params;
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
   try {
     const incident = await prisma.incidentReport.findFirst({
       where: { id, clerkUserId: userId, clerkOrganizationId: orgId },
@@ -37,6 +40,8 @@ export const PATCH = route(updateIncidentContract, async ({ params, body }) => {
   const { id } = params;
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
   try {
     const safeData = pickIncidentFields(body as Record<string, unknown>);
     const result = await prisma.incidentReport.updateMany({
@@ -56,6 +61,8 @@ export const DELETE = route(deleteIncidentContract, async ({ params }) => {
   const { id } = params;
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
   try {
     const result = await prisma.incidentReport.deleteMany({
       where: { id, clerkOrganizationId: orgId, clerkUserId: userId },

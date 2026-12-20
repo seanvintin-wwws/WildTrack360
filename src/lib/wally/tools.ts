@@ -357,11 +357,15 @@ export function buildWallyTools(context: WallyToolContext): ToolSet {
           .describe('Internal carer ID to filter to; do not ask the user for this value'),
       }),
       execute: guarded('list_training_records', async (args) => {
-        const requestedCarer = await resolveCarerReference(orgId, args);
+        // Carers see only their own training, matching list_carers, which
+        // carers cannot use at all. Others' records name people and courses.
+        const ownOnly = !hasPermission(role, 'carer:view_workload');
+        const requestedCarer = ownOnly ? null : await resolveCarerReference(orgId, args);
+        const carerFilter = ownOnly ? userId : requestedCarer?.id;
         const trainings = await prisma.carerTraining.findMany({
           where: {
             clerkOrganizationId: orgId,
-            ...(requestedCarer ? { carerId: requestedCarer.id } : {}),
+            ...(carerFilter ? { carerId: carerFilter } : {}),
           },
           orderBy: [{ expiryDate: 'asc' }, { date: 'desc' }],
           select: {

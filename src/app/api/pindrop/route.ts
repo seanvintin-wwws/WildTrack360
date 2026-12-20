@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { auth, clerkClient } from '@/lib/clerk-server';
 import { prisma } from '@/lib/prisma';
 import { logAudit } from '@/lib/audit';
@@ -12,6 +13,8 @@ const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? 'localhost:3000';
 export const POST = route(createPindropContract, async ({ body }) => {
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
 
   const { callerPhone, callerName, callLogId } = body;
 

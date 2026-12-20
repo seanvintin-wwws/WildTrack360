@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { auth } from '@/lib/clerk-server'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
@@ -23,6 +24,8 @@ function getModel(type: LookupType) {
 export const GET = route(listLookupsContract, async ({ query }) => {
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   const type = query.type as LookupType | undefined
   try {
     if (type && LOOKUP_MODELS[type]) {
@@ -45,6 +48,8 @@ export const GET = route(listLookupsContract, async ({ query }) => {
 export const POST = route(createLookupContract, async ({ body }) => {
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   const type = body.type as LookupType
   if (!LOOKUP_MODELS[type]) return NextResponse.json({ error: 'Invalid lookup type' }, { status: 400 })
   try {
@@ -61,6 +66,8 @@ export const POST = route(createLookupContract, async ({ body }) => {
 export const PATCH = route(updateLookupContract, async ({ body }) => {
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   const type = body.type as LookupType
   if (!LOOKUP_MODELS[type]) return NextResponse.json({ error: 'Invalid lookup type' }, { status: 400 })
   try {
@@ -85,6 +92,8 @@ export const PATCH = route(updateLookupContract, async ({ body }) => {
 export const DELETE = route(deleteLookupContract, async ({ query }) => {
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   const type = query.type as LookupType
   const id = query.id
   if (!LOOKUP_MODELS[type]) return NextResponse.json({ error: 'Invalid lookup type' }, { status: 400 })

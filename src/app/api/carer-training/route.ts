@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { auth } from '@/lib/clerk-server';
 import { prisma } from '@/lib/prisma';
 import { logAudit } from '@/lib/audit';
@@ -10,6 +11,8 @@ export const GET = route(listCarerTrainingsContract, async ({ query }) => {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const orgId = activeOrgId;
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
   try {
     const whereClause: Record<string, unknown> = { clerkOrganizationId: orgId };
     if (query.carerId) whereClause.carerId = query.carerId;
@@ -29,6 +32,8 @@ export const POST = route(createCarerTrainingContract, async ({ body }) => {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const orgId = activeOrgId;
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
   try {
     const carer = await prisma.carerProfile.findFirst({ where: { id: body.carerId, clerkOrganizationId: orgId } });
     if (!carer) return NextResponse.json({ error: 'Carer not found in this organization' }, { status: 404 });

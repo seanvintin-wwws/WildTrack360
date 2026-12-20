@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { auth } from '@/lib/clerk-server';
 import { prisma } from '@/lib/prisma';
 import { logAudit } from '@/lib/audit';
@@ -9,6 +10,8 @@ export const GET = route(getCarerTrainingContract, async ({ params }) => {
   const { id } = params;
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
   try {
     const training = await prisma.carerTraining.findFirst({
       where: { id, clerkOrganizationId: orgId },
@@ -25,6 +28,8 @@ export const PATCH = route(updateCarerTrainingContract, async ({ params, body })
   const { id } = params;
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
   try {
     const existing = await prisma.carerTraining.findFirst({ where: { id, clerkOrganizationId: orgId } });
     if (!existing) return NextResponse.json({ error: 'Training not found or access denied' }, { status: 404 });
@@ -54,6 +59,8 @@ export const DELETE = route(deleteCarerTrainingContract, async ({ params }) => {
   const { id } = params;
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
   try {
     const existing = await prisma.carerTraining.findFirst({ where: { id, clerkOrganizationId: orgId } });
     if (!existing) return NextResponse.json({ error: 'Training not found or access denied' }, { status: 404 });

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { auth } from '@/lib/clerk-server'
 import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
@@ -10,6 +11,8 @@ export const GET = route(listIncidentsContract, async () => {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const orgId = activeOrgId
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   try {
     const incidents = await prisma.incidentReport.findMany({
       where: { clerkOrganizationId: orgId },
@@ -26,6 +29,8 @@ export const POST = route(createIncidentContract, async ({ body }) => {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const orgId = activeOrgId
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   try {
     const created = await prisma.incidentReport.create({
       data: {

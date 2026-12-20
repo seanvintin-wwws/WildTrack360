@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { Prisma } from '@prisma/client'
 import { auth } from '@/lib/clerk-server'
 import { clerkClient } from '@/lib/clerk-server'
@@ -10,6 +11,8 @@ import { listCallLogsContract, createCallLogContract } from './openapi'
 export const GET = route(listCallLogsContract, async () => {
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   try {
     const callLogs = await prisma.callLog.findMany({
       where: { clerkOrganizationId: orgId },
@@ -25,6 +28,8 @@ export const GET = route(listCallLogsContract, async () => {
 export const POST = route(createCallLogContract, async ({ body }) => {
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
 
   let userName: string | null = null
   try {

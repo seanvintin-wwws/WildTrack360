@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { auth } from '@/lib/clerk-server'
 import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
@@ -11,6 +12,8 @@ export const GET = route(reportMapContract, async () => {
   const { userId, orgId } = await auth()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   if (!orgId) return NextResponse.json({ error: 'Organization ID is required' }, { status: 400 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
 
   try {
     const callLogs = await prisma.callLog.findMany({

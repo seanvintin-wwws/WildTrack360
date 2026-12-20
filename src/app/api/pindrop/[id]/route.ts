@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { auth } from '@/lib/clerk-server';
 import { prisma } from '@/lib/prisma';
 import { deleteObjectFromS3 } from '@/lib/s3';
@@ -8,6 +9,8 @@ import { getPindropContract, deletePindropContract } from '../openapi';
 export const GET = route(getPindropContract, async ({ params }) => {
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
 
   const { id } = params;
   const session = await prisma.pindropSession.findFirst({ where: { id, clerkOrganizationId: orgId } });
@@ -20,6 +23,8 @@ export const GET = route(getPindropContract, async ({ params }) => {
 export const DELETE = route(deletePindropContract, async ({ params }) => {
   const { userId, orgId } = await auth();
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const denied = await coordinatorOnly(userId, orgId);
+  if (denied) return denied;
 
   const { id } = params;
   const session = await prisma.pindropSession.findFirst({ where: { id, clerkOrganizationId: orgId } });

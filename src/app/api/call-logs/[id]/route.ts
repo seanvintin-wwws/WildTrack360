@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { coordinatorOnly } from '@/lib/coordinator-only'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@/lib/clerk-server'
 import { logAudit } from '@/lib/audit'
@@ -32,6 +33,8 @@ export const GET = route(getCallLogContract, async ({ params }) => {
   const { id } = params
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   try {
     const callLog = await prisma.callLog.findFirst({
       where: { id, clerkOrganizationId: orgId },
@@ -48,6 +51,8 @@ export const PATCH = route(updateCallLogContract, async ({ params, body }) => {
   const { id } = params
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   const b = body as Record<string, unknown>
 
   if (b.animalId !== undefined && b.animalId !== null) {
@@ -96,6 +101,8 @@ export const DELETE = route(deleteCallLogContract, async ({ params }) => {
   const { id } = params
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = await coordinatorOnly(userId, orgId)
+  if (denied) return denied
   try {
     const existing = await prisma.callLog.findFirst({ where: { id, clerkOrganizationId: orgId } })
     if (!existing) return NextResponse.json({ error: 'Call log not found' }, { status: 404 })
