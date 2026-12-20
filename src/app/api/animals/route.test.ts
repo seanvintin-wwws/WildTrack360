@@ -201,6 +201,18 @@ describe('POST /api/animals', () => {
     expect(mockCreateAnimal).toHaveBeenCalledOnce();
   });
 
+  it("assigns a carer's new animal to that carer, whatever the form sent", async () => {
+    mockGetUserRole.mockResolvedValue('CARER');
+    mockHasPermission.mockReturnValue(true);
+    const res = await POST(
+      req('POST', { name: 'Joey', species: 'Koala', status: 'IN_CARE', dateFound: '2026-01-01', carerId: 'someone-else' }),
+    );
+    expect(res.status).toBe(201);
+    const { userId } = await mockAuth.mock.results[0].value;
+    expect(userId).toBeTruthy();
+    expect(mockCreateAnimal.mock.calls[0][0].carerId).toBe(userId);
+  });
+
   it('returns 403 when the role lacks animal:create permission', async () => {
     mockHasPermission.mockReturnValue(false);
     const res = await POST(

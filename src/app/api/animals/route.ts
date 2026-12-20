@@ -90,6 +90,10 @@ export const POST = route(createAnimalContract, async ({ body }) => {
 			return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 		}
 
+		// A carer adding an animal is taking it into their own care: it is
+		// always assigned to them, whatever the form sent.
+		if (role === 'CARER' || role === 'CARER_ALL') data.carerId = userId
+
 		const autoGenerate = data._autoGenerateOrgAnimalId === true
 		delete data._autoGenerateOrgAnimalId
 

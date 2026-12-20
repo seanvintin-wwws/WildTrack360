@@ -83,10 +83,11 @@ describe('hasPermission', () => {
     expect(hasPermission('COORDINATOR', 'settings:manage')).toBe(false);
   });
 
-  it('CARER only has view_own and edit_own', () => {
+  it('CARER can view, edit and add their own animals only', () => {
     expect(hasPermission('CARER', 'animal:view_own')).toBe(true);
     expect(hasPermission('CARER', 'animal:edit_own')).toBe(true);
-    expect(hasPermission('CARER', 'animal:create')).toBe(false);
+    // Carers add animals they take in; the API assigns them to the carer.
+    expect(hasPermission('CARER', 'animal:create')).toBe(true);
     expect(hasPermission('CARER', 'animal:delete')).toBe(false);
     expect(hasPermission('CARER', 'user:manage')).toBe(false);
     expect(hasPermission('CARER', 'report:view_org')).toBe(false);
@@ -148,7 +149,7 @@ describe('requirePermission', () => {
 
   it('throws Forbidden for unmigrated users (no OrgMember)', async () => {
     mockPrisma.orgMember.findUnique.mockResolvedValue(null);
-    await expect(requirePermission('user1', 'org1', 'animal:create'))
+    await expect(requirePermission('user1', 'org1', 'user:manage'))
       .rejects.toThrow('Forbidden');
   });
 });

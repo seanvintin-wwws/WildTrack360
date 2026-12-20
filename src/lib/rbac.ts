@@ -129,6 +129,8 @@ const PERMISSION_MATRIX: Record<OrgRole, Set<Permission>> = {
     'animal:view_all',
     'animal:view_own',
     'animal:edit_own',
+    // Carers can add an animal they have taken in; the API assigns it to them.
+    'animal:create',
     'reminder:create',
     'compliance:draft_permanent_care',
     'form:submit',
@@ -136,6 +138,8 @@ const PERMISSION_MATRIX: Record<OrgRole, Set<Permission>> = {
   CARER: new Set([
     'animal:view_own',
     'animal:edit_own',
+    // Carers can add an animal they have taken in; the API assigns it to them.
+    'animal:create',
     'reminder:create',
     'compliance:draft_permanent_care',
     'form:submit',

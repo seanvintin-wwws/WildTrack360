@@ -4,7 +4,18 @@ import { buildWallyTools, type WallyToolContext } from './tools';
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     speciesGrowthReference: { findMany: vi.fn() },
+    $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn({})),
   },
+}));
+
+vi.mock('@/lib/database', () => ({
+  getSpecies: vi.fn(),
+  createRecord: vi.fn(),
+  createAnimal: vi.fn(async (data: Record<string, unknown>) => ({ id: 'animal_1', ...data })),
+}));
+
+vi.mock('@/lib/animalId/generate', () => ({
+  commitAnimalId: vi.fn(async () => 'ORG-2026-0100'),
 }));
 
 vi.mock('@/lib/carer-helpers', () => ({
@@ -55,13 +66,16 @@ describe('buildWallyTools', () => {
     );
   });
 
-  it('blocks animal creation for carers with a plain error result', async () => {
+  it('lets a carer add an animal, always assigned to themselves', async () => {
+    const { createAnimal } = await import('@/lib/database');
     const tools = buildWallyTools(contextFor('CARER'));
-    const result = await getTool(tools, 'create_animal').execute({
+    await getTool(tools, 'create_animal').execute({
       name: 'Skippy',
       species: 'Eastern Grey Kangaroo',
+      carerName: 'Someone Else',
     });
-    expect(result).toEqual({ error: 'Forbidden: your role (CARER) cannot admit animals' });
+    expect(createAnimal).toHaveBeenCalledOnce();
+    expect((createAnimal as ReturnType<typeof vi.fn>).mock.calls[0][0].carerId).toBe('user_1');
   });
 
   it('blocks the carer list and report queries for carers', async () => {

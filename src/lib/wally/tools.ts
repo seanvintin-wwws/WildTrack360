@@ -489,9 +489,13 @@ export function buildWallyTools(context: WallyToolContext): ToolSet {
         if (!hasPermission(role, 'animal:create')) {
           throw new WallyToolError(`Forbidden: your role (${role}) cannot admit animals`);
         }
-        const requestedCarer = await resolveCarerReference(orgId, args);
-        const carerId = requestedCarer?.id;
-        if (carerId) {
+        // A carer adding an animal takes it into their own care, as in the
+        // web form (POST /api/animals). createAnimal makes the bare carer
+        // profile if they have none yet.
+        const isCarer = role === 'CARER' || role === 'CARER_ALL';
+        const requestedCarer = isCarer ? null : await resolveCarerReference(orgId, args);
+        const carerId = isCarer ? userId : requestedCarer?.id;
+        if (carerId && !isCarer) {
           const carer = await prisma.carerProfile.findFirst({
             where: { id: carerId, clerkOrganizationId: orgId },
           });
