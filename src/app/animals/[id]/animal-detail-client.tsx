@@ -41,6 +41,7 @@ import { getCurrentJurisdiction } from "@/lib/config";
 import { AnimalStatus, RecordType } from "@prisma/client";
 import { AddAnimalDialog } from "@/components/add-animal-dialog";
 import { DeleteAnimalDialog } from "@/components/delete-animal-dialog";
+import { DeecaNotificationCard } from "@/components/deeca-notification-card";
 import { AnimalReminderAlert } from "@/components/animal-reminder-alert";
 import { ManageReminders } from "@/components/manage-reminders";
 import type { AnimalReminder } from "@/lib/types";
@@ -324,6 +325,14 @@ export default function AnimalDetailClient({
         </div>
         
         <main>
+          {jurisdiction === 'VIC' && (
+            <DeecaNotificationCard
+              animal={animal}
+              shelterName={organization?.name}
+              canEdit={canManagePhotos}
+              onSaved={(updated) => setAnimal((prev) => ({ ...prev, ...updated }))}
+            />
+          )}
           <Card className="mb-8 shadow-lg">
             <div className={getPhotoUrl(animal.photo) ? "grid grid-cols-1 md:grid-cols-3" : ""}>
               {getPhotoUrl(animal.photo) && (

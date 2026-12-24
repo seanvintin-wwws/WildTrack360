@@ -42,7 +42,7 @@ const animal = {
   weightUnit: 'g', animalCondition: null, pouchCondition: null, fate: null, tagBandColourNumber: null,
   microchipNumber: null, lifeStage: null, dateAdmitted: null, orgAnimalId: 'ORG-2026-0001', outcomeReason: null,
   sourceOrgAnimalId: null, interOrgTransferReceived: false, vicAgeCode: null, vicInjuryCode: null,
-  vicCauseCode: null, vicFateCode: null, vicFoundRef: null, wildlifeVictoriaRef: null, createdAt: D, updatedAt: D, clerkUserId: 'user-1',
+  vicCauseCode: null, vicFateCode: null, vicFoundRef: null, deecaNotifiedAt: null, wildlifeVictoriaRef: null, createdAt: D, updatedAt: D, clerkUserId: 'user-1',
   clerkOrganizationId: 'org-1', carerId: null,
 };
 

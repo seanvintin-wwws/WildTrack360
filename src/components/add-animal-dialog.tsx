@@ -389,6 +389,7 @@ function ThreatenedSpeciesReminder({
           Officer as soon as you can, and within 48 hours of the animal arriving (Condition 13).
           Foster carers: tell your shelter straight away.
         </p>
+        <p>Once saved, the animal&apos;s page has a draft email ready to send.</p>
       </AlertDescription>
     </Alert>
   )

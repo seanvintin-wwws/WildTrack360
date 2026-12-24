@@ -58,6 +58,7 @@ export const AnimalSchema = z
     vicCauseCode: z.string().nullable(),
     vicFateCode: z.string().nullable(),
     vicFoundRef: z.string().nullable(),
+    deecaNotifiedAt: isoDate().nullable(),
     createdAt: isoDate(),
     updatedAt: isoDate(),
     clerkUserId: z.string(),

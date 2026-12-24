@@ -80,7 +80,7 @@ const baseAnimal = {
   vicInjuryCode: null,
   vicCauseCode: null,
   vicFateCode: null,
-  vicFoundRef: null,
+  vicFoundRef: null, deecaNotifiedAt: null,
   wildlifeVictoriaRef: null,
   createdAt: D,
   updatedAt: D,

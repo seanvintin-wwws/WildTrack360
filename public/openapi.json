@@ -3690,6 +3690,13 @@
               "null"
             ]
           },
+          "deecaNotifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -3754,6 +3761,7 @@
           "vicCauseCode",
           "vicFateCode",
           "vicFoundRef",
+          "deecaNotifiedAt",
           "createdAt",
           "updatedAt",
           "clerkUserId",
@@ -3881,6 +3889,12 @@
             ]
           },
           "orgAnimalId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deecaNotifiedAt": {
             "type": [
               "string",
               "null"
@@ -10544,7 +10558,7 @@
             "description": "Animal not found"
           },
           "422": {
-            "description": "Invalid status transition or duplicate orgAnimalId"
+            "description": "Invalid status transition, duplicate orgAnimalId or impossible DEECA notified date"
           }
         }
       },

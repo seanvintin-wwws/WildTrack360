@@ -6,6 +6,7 @@ import { Prisma, type AnimalStatus } from '@prisma/client'
 import { canAccessAnimal, getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { route } from '@/lib/openapi/route'
+import { deecaNotifiedProblem } from '@/lib/deeca-notification'
 import { updateAnimalContract, deleteAnimalContract } from './openapi'
 
 export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
@@ -39,6 +40,13 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
       // Can always edit - no additional check needed
     } else {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    if (data.deecaNotifiedAt) {
+      const notifiedAt = new Date(data.deecaNotifiedAt as string)
+      const problem = deecaNotifiedProblem(notifiedAt, animal.dateFound)
+      if (problem) return NextResponse.json({ error: problem }, { status: 422 })
+      data.deecaNotifiedAt = notifiedAt
     }
 
     // Compliance guardrails: validate status transitions
