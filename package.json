@@ -53,7 +53,7 @@
     "@aws-sdk/client-s3": "^3.1053.0",
     "@aws-sdk/client-sns": "^3.1053.0",
     "@clerk/mcp-tools": "^0.3.1",
-    "@clerk/nextjs": "^6.39.3",
+    "@clerk/nextjs": "^7.15.3",
     "@codemirror/autocomplete": "^6.20.2",
     "@codemirror/language": "^6.12.3",
     "@codemirror/state": "^6.6.0",
@@ -132,7 +132,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@clerk/testing": "^2.2.5",
+    "@clerk/testing": "^2.3.22",
     "@eslint/eslintrc": "^3.3.3",
     "@playwright/test": "^1.60.0",
     "@types/leaflet": "^1.9.21",

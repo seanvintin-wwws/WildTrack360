@@ -3,6 +3,8 @@
 // handler so the mapping is unit-testable without mocking Prisma/Clerk.
 
 import type { $Enums } from '@prisma/client';
+import { VIC_FATE_CATEGORY, lookupVicFateLabel } from './vic-picklists';
+import { vicIsoDate } from './vic-date';
 
 export type TransferType = $Enums.TransferType;
 export type AnimalStatus = $Enums.AnimalStatus;
@@ -30,6 +32,14 @@ export interface AnimalUpdateForTransferInput {
   toCarerId?: string | null;
   transferDate: Date;
   reasonForTransfer: string;
+  /** Victoria only: what DEECA's record sheet needs. */
+  vic?: VicTransferDetails | null;
+}
+
+export interface VicTransferDetails {
+  fateCode: string;
+  suburb: string;
+  postcode: string;
 }
 
 export interface AnimalUpdateForTransfer {
@@ -37,6 +47,30 @@ export interface AnimalUpdateForTransfer {
   carerId?: string;
   outcomeDate?: Date;
   outcomeReason?: string;
+  outcome?: string;
+  vicFateCode?: string;
+  releaseSuburb?: string;
+  releasePostcode?: string;
+}
+
+/** Why a Victorian transfer can't be saved, or null when it is fine. */
+export function vicTransferProblem(input: {
+  transferType: TransferType;
+  transferDate: Date;
+  dateFound: Date;
+  vic: VicTransferDetails;
+  now?: Date;
+}): string | null {
+  if (VIC_FATE_CATEGORY[input.vic.fateCode] !== 'transferred' || input.transferType === 'INTERNAL_CARER') {
+    return 'Choose where the animal was transferred.';
+  }
+  if (!input.vic.suburb || !input.vic.postcode) {
+    return 'The suburb and postcode the animal went to are required.';
+  }
+  const day = vicIsoDate(input.transferDate);
+  if (day > vicIsoDate(input.now)) return 'The transfer date cannot be in the future.';
+  if (day < vicIsoDate(input.dateFound)) return 'The transfer date is before the day the animal was found.';
+  return null;
 }
 
 // Compute the Animal row patch for a transfer. Two NSW-relevant rules:
@@ -62,6 +96,13 @@ export function animalUpdateForTransfer(
   } else {
     patch.outcomeDate = input.transferDate;
     patch.outcomeReason = input.reasonForTransfer;
+    if (input.vic) {
+      // The record sheet reads where a transferred animal went from these.
+      patch.vicFateCode = input.vic.fateCode;
+      patch.outcome = lookupVicFateLabel(input.vic.fateCode);
+      patch.releaseSuburb = input.vic.suburb;
+      patch.releasePostcode = input.vic.postcode;
+    }
   }
 
   return patch;

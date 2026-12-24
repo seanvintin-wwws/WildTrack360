@@ -115,24 +115,28 @@ const JURISDICTION_CONFIGS: { [key: string]: JurisdictionConfig } = {
 // Get organization jurisdiction from Clerk (server-side)
 export async function getServerJurisdiction(orgId: string | null): Promise<string> {
   if (!orgId) return 'ACT'; // Default jurisdiction
-  
+
   try {
-    const client = await clerkClient();
-    const org = await client.organizations.getOrganization({ organizationId: orgId });
-    
-    // Check for jurisdiction in publicMetadata
-    // Same clean-up as the browser side (getCurrentJurisdiction): ' vic ' -> 'VIC'.
-    const jurisdiction = normalizeJurisdiction(org.publicMetadata?.jurisdiction);
-    
-    // Validate jurisdiction exists in our configs
-    if (jurisdiction && JURISDICTION_CONFIGS[jurisdiction]) {
-      return jurisdiction;
-    }
+    return await lookUpJurisdiction(orgId);
   } catch (error) {
     console.error('Error fetching organization jurisdiction:', error);
   }
-  
+
   return 'ACT'; // Default jurisdiction if not found
+}
+
+// Same, but throws if Clerk can't be reached. Use it before saving anything that
+// depends on the state, so a failed lookup isn't mistaken for "not Victoria".
+export async function lookUpJurisdiction(orgId: string): Promise<string> {
+  const client = await clerkClient();
+  const org = await client.organizations.getOrganization({ organizationId: orgId });
+
+  // Check for jurisdiction in publicMetadata
+  // Same clean-up as the browser side (getCurrentJurisdiction): ' vic ' -> 'VIC'.
+  const jurisdiction = normalizeJurisdiction(org.publicMetadata?.jurisdiction);
+
+  // Validate jurisdiction exists in our configs
+  return jurisdiction && JURISDICTION_CONFIGS[jurisdiction] ? jurisdiction : 'ACT';
 }
 
 // Get jurisdiction config for server components

@@ -30,6 +30,7 @@ vi.mock('@/lib/prisma', () => ({ prisma: { animal: { findFirst: mockFindFirst } 
 vi.mock('@/lib/database', () => ({ updateAnimal: mockUpdateAnimal, deleteAnimal: mockDeleteAnimal }));
 vi.mock('@/lib/audit', () => ({ logAudit: mockLogAudit }));
 
+import { Prisma } from '@prisma/client';
 import { PATCH, DELETE } from './route';
 
 const D = new Date('2026-01-01T00:00:00.000Z');
@@ -42,7 +43,7 @@ const animal = {
   weightUnit: 'g', animalCondition: null, pouchCondition: null, fate: null, tagBandColourNumber: null,
   microchipNumber: null, lifeStage: null, dateAdmitted: null, orgAnimalId: 'ORG-2026-0001', outcomeReason: null,
   sourceOrgAnimalId: null, interOrgTransferReceived: false, vicAgeCode: null, vicInjuryCode: null,
-  vicCauseCode: null, vicFateCode: null, vicFoundRef: null, wildlifeVictoriaRef: null, createdAt: D, updatedAt: D, clerkUserId: 'user-1',
+  vicCauseCode: null, vicFateCode: null, vicFoundRef: null, deecaNotifiedAt: null, wildlifeVictoriaRef: null, createdAt: D, updatedAt: D, clerkUserId: 'user-1',
   clerkOrganizationId: 'org-1', carerId: null,
 };
 
@@ -99,6 +100,70 @@ describe('PATCH /api/animals/[id]', () => {
       expect(saved).not.toHaveProperty('orgAnimalId');
       expect(saved.name).toBe('Updated');
     }
+  });
+
+  it('checks the DEECA notified date against the found date that will be saved', async () => {
+    const ok = await PATCH(patchReq({ deecaNotifiedAt: '2026-01-05' }), ctx);
+    expect(ok.status).toBe(200);
+    expect((await PATCH(patchReq({ deecaNotifiedAt: null }), ctx)).status).toBe(200);
+    mockUpdateAnimal.mockClear();
+    for (const bad of [
+      { deecaNotifiedAt: '2026-02-30' },
+      { deecaNotifiedAt: '2025-12-01' },
+      { deecaNotifiedAt: '2026-01-05', dateFound: '2026-01-10T00:00:00Z' },
+    ]) {
+      expect((await PATCH(patchReq(bad), ctx)).status).toBe(422);
+    }
+    mockFindFirst.mockResolvedValue({ ...animal, deecaNotifiedAt: new Date('2026-01-05') });
+    expect((await PATCH(patchReq({ dateFound: '2026-01-10T00:00:00Z' }), ctx)).status).toBe(422);
+    expect(mockUpdateAnimal).not.toHaveBeenCalled();
+    expect((await PATCH(patchReq({ name: 'Updated' }), ctx)).status).toBe(200);
+  });
+
+  it('lets an all-records carer set the DEECA date only on their own animals', async () => {
+    mockGetUserRole.mockResolvedValue('CARER_ALL');
+    expect((await PATCH(patchReq({ deecaNotifiedAt: '2026-01-05' }), ctx)).status).toBe(403);
+    expect((await PATCH(patchReq({ deecaNotifiedAt: null }), ctx)).status).toBe(403);
+    expect(mockUpdateAnimal).not.toHaveBeenCalled();
+    expect((await PATCH(patchReq({ name: 'Updated' }), ctx)).status).toBe(200);
+    mockFindFirst.mockResolvedValue({ ...animal, carerId: 'user-1' });
+    expect((await PATCH(patchReq({ deecaNotifiedAt: '2026-01-05' }), ctx)).status).toBe(200);
+  });
+
+  it('refuses to save dates that someone else changed after they were checked', async () => {
+    await PATCH(patchReq({ name: 'Updated' }), ctx);
+    expect(mockUpdateAnimal.mock.calls[0][3]).toBeUndefined();
+    mockUpdateAnimal.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('No record found', { code: 'P2025', clientVersion: 'test' })
+    );
+    const res = await PATCH(patchReq({ dateFound: '2026-01-02T00:00:00Z' }), ctx);
+    expect(res.status).toBe(409);
+    expect(mockUpdateAnimal.mock.calls[1][3]).toEqual({ dateFound: D, deecaNotifiedAt: null, carerId: null });
+  });
+
+  it('stops an all-records carer taking over an animal that is not theirs', async () => {
+    mockGetUserRole.mockResolvedValue('CARER_ALL');
+    mockFindFirst.mockResolvedValue({ ...animal, carerId: 'user-2' });
+    for (const carerId of ['user-1', null]) {
+      expect((await PATCH(patchReq({ carerId }), ctx)).status).toBe(403);
+    }
+    expect(mockUpdateAnimal).not.toHaveBeenCalled();
+    // The edit form sends the carer back unchanged.
+    expect((await PATCH(patchReq({ name: 'Updated', carerId: 'user-2' }), ctx)).status).toBe(200);
+    // It isn't saved again, so it can't undo a handover made meanwhile.
+    expect(mockUpdateAnimal.mock.calls[0][1]).not.toHaveProperty('carerId');
+    mockFindFirst.mockResolvedValue({ ...animal, carerId: 'user-1' });
+    expect((await PATCH(patchReq({ carerId: 'user-2' }), ctx)).status).toBe(200);
+    mockGetUserRole.mockResolvedValue('COORDINATOR_ALL');
+    mockFindFirst.mockResolvedValue({ ...animal, carerId: 'user-2' });
+    expect((await PATCH(patchReq({ carerId: 'user-1' }), ctx)).status).toBe(200);
+  });
+
+  it('refuses a found date that is not a real date', async () => {
+    for (const dateFound of [{ set: '2026-01-10T00:00:00Z' }, 'nonsense', 5]) {
+      expect((await PATCH(patchReq({ dateFound }), ctx)).status).toBe(422);
+    }
+    expect(mockUpdateAnimal).not.toHaveBeenCalled();
   });
 
   it('still saves a changed ID', async () => {

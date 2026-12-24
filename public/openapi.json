@@ -1417,6 +1417,13 @@
               "null"
             ]
           },
+          "vicFateCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Victoria only: DEECA fate code for the transfer (90 to 93)"
+          },
           "documents": {}
         },
         "required": [
@@ -3683,6 +3690,13 @@
               "null"
             ]
           },
+          "deecaNotifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -3747,6 +3761,7 @@
           "vicCauseCode",
           "vicFateCode",
           "vicFoundRef",
+          "deecaNotifiedAt",
           "createdAt",
           "updatedAt",
           "clerkUserId",
@@ -3874,6 +3889,12 @@
             ]
           },
           "orgAnimalId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deecaNotifiedAt": {
             "type": [
               "string",
               "null"
@@ -8366,6 +8387,9 @@
           },
           "401": {
             "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         }
       },
@@ -8411,8 +8435,14 @@
           "404": {
             "description": "Animal not found"
           },
+          "409": {
+            "description": "The animal was changed by someone else at the same time"
+          },
           "422": {
             "description": "Business rule violation"
+          },
+          "503": {
+            "description": "The shelter state could not be checked, so nothing was saved"
           }
         }
       }
@@ -8451,6 +8481,9 @@
           },
           "401": {
             "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
           },
           "404": {
             "description": "Not found"
@@ -10536,8 +10569,11 @@
           "404": {
             "description": "Animal not found"
           },
+          "409": {
+            "description": "The animal was changed by someone else at the same time"
+          },
           "422": {
-            "description": "Invalid status transition or duplicate orgAnimalId"
+            "description": "Invalid status transition, duplicate orgAnimalId, invalid found date or impossible DEECA notified date"
           }
         }
       },

@@ -65,6 +65,7 @@ const TransferCreateSchema = z
     receivingPostcode: z.string().nullable().optional(),
     transferAuthorizedBy: z.string().nullable().optional(),
     transferNotes: z.string().nullable().optional(),
+    vicFateCode: z.string().nullable().optional().describe('Victoria only: DEECA fate code for the transfer (90 to 93)'),
     documents: z.unknown().optional(),
   })
   .passthrough()
@@ -114,6 +115,7 @@ export const listTransfersContract = defineContract({
   responses: {
     200: { description: 'Transfer list', schema: z.array(AnimalTransferSchema) },
     401: { description: 'Unauthorized' },
+    403: { description: 'Forbidden' },
   },
   successStatus: 200,
 });
@@ -131,7 +133,9 @@ export const createTransferContract = defineContract({
     401: { description: 'Unauthorized' },
     403: { description: 'Forbidden' },
     404: { description: 'Animal not found' },
+    409: { description: 'The animal was changed by someone else at the same time' },
     422: { description: 'Business rule violation' },
+    503: { description: 'The shelter state could not be checked, so nothing was saved' },
   },
   successStatus: 201,
 });
@@ -146,6 +150,7 @@ export const getTransferContract = defineContract({
   responses: {
     200: { description: 'The transfer', schema: AnimalTransferSchema },
     401: { description: 'Unauthorized' },
+    403: { description: 'Forbidden' },
     404: { description: 'Not found' },
   },
   successStatus: 200,

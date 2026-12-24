@@ -104,7 +104,8 @@ export default async function AnimalDetailPage({ params }: { params: Promise<{ i
     canDraftPermanentCare = hasPermission(role, 'compliance:draft_permanent_care');
     canSubmitPermanentCare = hasPermission(role, 'compliance:submit_permanent_care');
     canApprovePermanentCare = hasPermission(role, 'compliance:approve_permanent_care');
-    canManageTransfers = hasPermission(role, 'compliance:manage_transfers');
+    canManageTransfers = hasPermission(role, 'compliance:manage_transfers')
+      && await canAccessAnimal(userId, organizationId, animal);
     canManagePostRelease = hasPermission(role, 'compliance:manage_post_release')
       || (hasPermission(role, 'animal:edit_own') && animal.carerId === userId);
     canViewFullTimeline = role === 'ADMIN' || role === 'COORDINATOR_ALL';
@@ -121,6 +122,17 @@ export default async function AnimalDetailPage({ params }: { params: Promise<{ i
       })
     : [];
 
+  // Only people who manage transfers need the receiving person's contact details.
+  const visibleTransfers = canManageTransfers
+    ? transfers
+    : transfers.map((t) => ({
+        ...t,
+        receivingContactName: null,
+        receivingContactPhone: null,
+        receivingContactEmail: null,
+        receivingAddress: null,
+      }));
+
   return (
     <AnimalDetailClient
       initialAnimal={animal}
@@ -135,7 +147,7 @@ export default async function AnimalDetailPage({ params }: { params: Promise<{ i
       canRelease={canRelease}
       canManagePhotos={canManagePhotos}
       initialPermanentCareApplications={permanentCareApplications}
-      initialTransfers={transfers}
+      initialTransfers={visibleTransfers}
       canDraftPermanentCare={canDraftPermanentCare}
       canSubmitPermanentCare={canSubmitPermanentCare}
       canApprovePermanentCare={canApprovePermanentCare}

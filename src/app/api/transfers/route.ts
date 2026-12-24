@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/clerk-server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { getUserRole, hasPermission } from '@/lib/rbac'
+import { canAccessAnimal, getAuthorisedSpecies, getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { validateTransferRecord } from '@/lib/compliance-guardrails'
-import { animalUpdateForTransfer, newAnimalStatusForTransfer, type TransferType } from '@/lib/transfer-effects'
+import { animalUpdateForTransfer, newAnimalStatusForTransfer, vicTransferProblem, type TransferType } from '@/lib/transfer-effects'
+import { lookUpJurisdiction } from '@/lib/server-config'
 import { route } from '@/lib/openapi/route'
 import { listTransfersContract, createTransferContract } from './openapi'
 
@@ -25,9 +26,19 @@ function parseTransferType(raw: unknown): TransferType | null {
 export const GET = route(listTransfersContract, async ({ query }) => {
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  // Transfers hold the receiving person's contact details.
+  if (!hasPermission(await getUserRole(userId, orgId), 'compliance:manage_transfers'))
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
-    const where: Record<string, unknown> = { clerkOrganizationId: orgId }
+    const where: Prisma.AnimalTransferWhereInput = { clerkOrganizationId: orgId }
     if (query.animalId) where.animalId = query.animalId
+    // Same animals as canAccessAnimal: null means every species.
+    const species = await getAuthorisedSpecies(userId, orgId)
+    if (species) {
+      where.animal = {
+        OR: [{ carerId: userId }, ...species.map((s) => ({ species: { equals: s, mode: 'insensitive' as const } }))],
+      }
+    }
     const transfers = await prisma.animalTransfer.findMany({
       where,
       include: { animal: { select: { id: true, name: true, species: true } } },
@@ -53,6 +64,9 @@ export const POST = route(createTransferContract, async ({ body }) => {
 
   const animal = await prisma.animal.findFirst({ where: { id: body.animalId, clerkOrganizationId: orgId } })
   if (!animal) return NextResponse.json({ error: 'Animal not found' }, { status: 404 })
+  // A transfer changes the animal, so it needs the same access as editing it.
+  if (!(await canAccessAnimal(userId, orgId, animal)))
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   if (animal.status === 'PERMANENT_CARE')
     return NextResponse.json({ error: 'This animal is in NPWS-approved permanent care and cannot be transferred. Any change to placement must go through a new NPWS approval process.' }, { status: 422 })
@@ -69,6 +83,29 @@ export const POST = route(createTransferContract, async ({ body }) => {
     receivingLicense: body.receivingLicense ?? undefined,
   })
   if (!validation.allowed) return NextResponse.json({ error: validation.reason }, { status: 422 })
+
+  const vicFateCode = body.vicFateCode?.trim()
+  let isVic = false
+  try {
+    // A handover inside the shelter has no state rules, so it doesn't need the lookup.
+    if (vicFateCode || transferType !== 'INTERNAL_CARER') isVic = (await lookUpJurisdiction(orgId)) === 'VIC'
+  } catch (e) {
+    console.error('Could not look up the shelter state for a transfer:', e)
+    return NextResponse.json({ error: "We couldn't check which state your shelter is in, so nothing was saved. Please try again." }, { status: 503 })
+  }
+  if (vicFateCode && !isVic)
+    return NextResponse.json({ error: 'DEECA fate codes are only for Victorian shelters. If yours is one, please try again.' }, { status: 422 })
+  // DEECA's record sheet needs these whenever an animal leaves a Victorian shelter.
+  const vic = isVic && (vicFateCode || transferType !== 'INTERNAL_CARER')
+    ? { fateCode: vicFateCode ?? '', suburb: body.receivingSuburb?.trim() ?? '', postcode: body.receivingPostcode?.trim() ?? '' }
+    : null
+  if (vic) {
+    // Otherwise a repeat would overwrite the fate and place already on the record sheet.
+    if (['TRANSFERRED', 'RELEASED', 'DECEASED'].includes(animal.status))
+      return NextResponse.json({ error: 'This animal has already left care, so another transfer cannot be recorded.' }, { status: 422 })
+    const problem = vicTransferProblem({ transferType, transferDate: parsedTransferDate, dateFound: animal.dateFound, vic })
+    if (problem) return NextResponse.json({ error: problem }, { status: 422 })
+  }
 
   const toCarerIdTrimmed =
     typeof body.toCarerId === 'string' && body.toCarerId.trim().length > 0
@@ -96,6 +133,7 @@ export const POST = route(createTransferContract, async ({ body }) => {
     toCarerId: toCarerIdTrimmed,
     transferDate: parsedTransferDate,
     reasonForTransfer: body.reasonForTransfer,
+    vic,
   })
 
   try {
@@ -128,11 +166,28 @@ export const POST = route(createTransferContract, async ({ body }) => {
           clerkOrganizationId: orgId,
         },
       }),
-      prisma.animal.update({ where: { id: body.animalId }, data: animalPatch }),
+      // Only if nobody has changed what was checked above. Otherwise neither is saved.
+      prisma.animal.update({
+        where: {
+          id: body.animalId,
+          clerkOrganizationId: orgId,
+          carerId: animal.carerId,
+          species: animal.species,
+          status: animal.status,
+          dateFound: animal.dateFound,
+        },
+        data: animalPatch,
+      }),
     ])
     logAudit({ userId, orgId, action: 'CREATE', entity: 'AnimalTransfer', entityId: transfer.id, metadata: { animalId: body.animalId, transferType, newAnimalStatus: newStatus } })
     return { data: { transfer, updatedAnimal }, status: 201 as const }
-  } catch {
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025') {
+      return NextResponse.json(
+        { error: 'Someone else has just changed this animal. Refresh the page and try again.' },
+        { status: 409 }
+      )
+    }
     return NextResponse.json({ error: 'Failed to create transfer' }, { status: 500 })
   }
 })

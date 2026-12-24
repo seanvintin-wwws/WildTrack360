@@ -6,6 +6,7 @@ import { Prisma, type AnimalStatus } from '@prisma/client'
 import { canAccessAnimal, getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { route } from '@/lib/openapi/route'
+import { deecaNotifiedProblem, parseRealDate } from '@/lib/deeca-notification'
 import { updateAnimalContract, deleteAnimalContract } from './openapi'
 
 export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
@@ -39,6 +40,34 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
       // Can always edit - no additional check needed
     } else {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    // Same rule as the animal's page: a carer records this only for their own animals.
+    if ('deecaNotifiedAt' in data && role === 'CARER_ALL' && animal.carerId !== userId) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    // Otherwise they could give themselves the animal first and then change the date.
+    const carerChanging = 'carerId' in data && (data.carerId || null) !== animal.carerId
+    if (carerChanging && role === 'CARER_ALL' && animal.carerId !== userId) {
+      return NextResponse.json({ error: "Only a coordinator or the animal's own carer can change its carer." }, { status: 403 })
+    }
+    // An unchanged carer isn't saved again, or it could undo a handover made meanwhile.
+    if (!carerChanging) delete data.carerId
+    if (data.dateFound != null && (typeof data.dateFound !== 'string' || isNaN(Date.parse(data.dateFound)))) {
+      return NextResponse.json({ error: 'Enter the date the animal was found.' }, { status: 422 })
+    }
+    if (data.deecaNotifiedAt) {
+      const notifiedAt = parseRealDate(data.deecaNotifiedAt)
+      if (!notifiedAt) return NextResponse.json({ error: 'Enter the date DEECA was notified.' }, { status: 422 })
+      data.deecaNotifiedAt = notifiedAt
+    } else if ('deecaNotifiedAt' in data) {
+      data.deecaNotifiedAt = null
+    }
+    // Check the dates as they will be saved, whichever of the two is changing.
+    const notifiedAt = ('deecaNotifiedAt' in data ? data.deecaNotifiedAt : animal.deecaNotifiedAt) as Date | null
+    if (notifiedAt && ('deecaNotifiedAt' in data || data.dateFound)) {
+      const problem = deecaNotifiedProblem(notifiedAt, data.dateFound || animal.dateFound)
+      if (problem) return NextResponse.json({ error: problem }, { status: 422 })
     }
 
     // Compliance guardrails: validate status transitions
@@ -81,7 +110,12 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
       }
     }
 
-    const updated = await updateAnimal(id, data, orgId)
+    // The checks above relied on these, so only save if nobody else has
+    // changed them since.
+    const checked = 'deecaNotifiedAt' in data || data.dateFound || carerChanging
+      ? { dateFound: animal.dateFound, deecaNotifiedAt: animal.deecaNotifiedAt, carerId: animal.carerId }
+      : undefined
+    const updated = await updateAnimal(id, data, orgId, checked)
     logAudit({ userId, orgId, action: 'UPDATE', entity: 'Animal', entityId: id, metadata: { fields: Object.keys(data) } })
     return { data: updated }
   } catch (e) {
@@ -89,6 +123,12 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
       return NextResponse.json(
         { error: `Animal ID "${data.orgAnimalId}" is already in use by another animal in this organisation.` },
         { status: 422 }
+      )
+    }
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025') {
+      return NextResponse.json(
+        { error: 'Someone else has just changed this animal. Refresh the page and try again.' },
+        { status: 409 }
       )
     }
     if (e instanceof Error && e.message === 'Carer is not a member of this organisation') {

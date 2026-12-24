@@ -28,11 +28,15 @@ import { ArrowRightLeft, Plus, Trash2, AlertTriangle } from "lucide-react";
 import type { AnimalTransfer } from "@/lib/types";
 import { AddressAutocomplete, type AddressDetails } from "@/components/address-autocomplete";
 import { formatVicDate, vicIsoDate } from '@/lib/vic-date';
+import { VIC_FATE_CATEGORY, VIC_FATE_CODES, VIC_FATE_REQUIRES_APPROVAL } from '@/lib/vic-picklists';
+
+const VIC_TRANSFER_FATES = VIC_FATE_CODES.filter((f) => VIC_FATE_CATEGORY[f.code] === 'transferred');
 
 interface TransfersTabProps {
   animalId: string;
   animalName: string;
   animalStatus: string;
+  jurisdiction: string;
   initialTransfers: AnimalTransfer[];
   canManageTransfers: boolean;
   onAnimalStatusChange?: (updatedAnimal: any) => void;
@@ -67,11 +71,13 @@ export function TransfersTab({
   animalId,
   animalName,
   animalStatus,
+  jurisdiction,
   initialTransfers,
   canManageTransfers,
   onAnimalStatusChange,
   onCountChange,
 }: TransfersTabProps) {
+  const isVIC = jurisdiction === "VIC";
   const isPermanentCare = animalStatus === "PERMANENT_CARE";
   const [transfers, setTransfers] = useState<AnimalTransfer[]>(initialTransfers);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -83,9 +89,13 @@ export function TransfersTab({
     onCountChange?.(transfers.length);
   }, [transfers.length, onCountChange]);
 
-  const [form, setForm] = useState({
+  const blankForm = () => ({
     transferDate: vicIsoDate(),
-    transferType: "INTERNAL_CARER",
+    // In Victoria a new carer is set with Change Carer, so this tab is only for
+    // animals leaving the shelter.
+    transferType: isVIC ? "INTER_ORGANISATION" : "INTERNAL_CARER",
+    // Left blank so the person recording the transfer has to choose.
+    vicFateCode: "",
     reasonForTransfer: "",
     receivingEntity: "",
     receivingEntityType: "",
@@ -96,32 +106,14 @@ export function TransfersTab({
     receivingOrgAnimalId: "",
     receivingAddress: "",
     receivingSuburb: "",
-    receivingState: "NSW",
+    receivingState: isVIC ? "VIC" : "NSW",
     receivingPostcode: "",
     transferAuthorizedBy: "",
     transferNotes: "",
   });
+  const [form, setForm] = useState(blankForm);
 
-  const resetForm = () => {
-    setForm({
-      transferDate: vicIsoDate(),
-      transferType: "INTERNAL_CARER",
-      reasonForTransfer: "",
-      receivingEntity: "",
-      receivingEntityType: "",
-      receivingLicense: "",
-      receivingContactName: "",
-      receivingContactPhone: "",
-      receivingContactEmail: "",
-      receivingOrgAnimalId: "",
-      receivingAddress: "",
-      receivingSuburb: "",
-      receivingState: "NSW",
-      receivingPostcode: "",
-      transferAuthorizedBy: "",
-      transferNotes: "",
-    });
-  };
+  const resetForm = () => setForm(blankForm());
 
   const requiresReceivingAuthority = ["INTER_ORGANISATION", "PERMANENT_CARE_PLACEMENT"].includes(form.transferType);
 
@@ -161,7 +153,12 @@ export function TransfersTab({
       const res = await fetch(`/api/transfers/${transferId}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete transfer");
       setTransfers((prev) => prev.filter((t) => t.id !== transferId));
-      toast({ title: "Deleted", description: "Transfer record deleted." });
+      toast({
+        title: "Deleted",
+        description: animalStatus === "TRANSFERRED"
+          ? `Transfer record deleted. ${animalName} is still marked as transferred. Use Edit Animal to correct the status and fate.`
+          : "Transfer record deleted.",
+      });
     } catch (e) {
       toast({ variant: "destructive", title: "Error", description: e instanceof Error ? e.message : "Failed to delete" });
     }
@@ -180,7 +177,7 @@ export function TransfersTab({
 
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold">Transfer History</h3>
-        {canManageTransfers && !isPermanentCare && (
+        {canManageTransfers && !isPermanentCare && !(isVIC && ["RELEASED", "DECEASED", "TRANSFERRED"].includes(animalStatus)) && (
           <Button onClick={() => setIsCreateOpen(true)} size="sm">
             <Plus className="h-4 w-4 mr-1" /> Record Transfer
           </Button>
@@ -287,8 +284,24 @@ export function TransfersTab({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Transfer Date *</Label>
-                <Input type="date" value={form.transferDate} onChange={(e) => setForm((p) => ({ ...p, transferDate: e.target.value }))} />
+                <Input type="date" max={isVIC ? vicIsoDate() : undefined} value={form.transferDate} onChange={(e) => setForm((p) => ({ ...p, transferDate: e.target.value }))} />
               </div>
+              {isVIC ? (
+                <div>
+                  <Label>Transferred To *</Label>
+                  <Select value={form.vicFateCode} onValueChange={(v) => setForm((p) => ({ ...p, vicFateCode: v }))}>
+                    <SelectTrigger><SelectValue placeholder="Choose one" /></SelectTrigger>
+                    <SelectContent>
+                      {VIC_TRANSFER_FATES.map((f) => (
+                        <SelectItem key={f.code} value={f.code}>{f.code} - {f.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {VIC_FATE_REQUIRES_APPROVAL.has(form.vicFateCode) && (
+                    <p className="mt-1 text-sm text-amber-700">This transfer needs DEECA approval first.</p>
+                  )}
+                </div>
+              ) : (
               <div>
                 <Label>Transfer Type *</Label>
                 <Select value={form.transferType} onValueChange={(v) => setForm((p) => ({ ...p, transferType: v }))}>
@@ -302,6 +315,7 @@ export function TransfersTab({
                   </SelectContent>
                 </Select>
               </div>
+              )}
             </div>
 
             <div>
@@ -401,7 +415,7 @@ export function TransfersTab({
 
             <div className="grid grid-cols-3 gap-4">
               <div>
-                <Label>Suburb</Label>
+                <Label>Suburb{isVIC && " *"}</Label>
                 <Input value={form.receivingSuburb} onChange={(e) => setForm((p) => ({ ...p, receivingSuburb: e.target.value }))} autoComplete="off" />
               </div>
               <div>
@@ -409,7 +423,7 @@ export function TransfersTab({
                 <Input value={form.receivingState} onChange={(e) => setForm((p) => ({ ...p, receivingState: e.target.value }))} autoComplete="off" />
               </div>
               <div>
-                <Label>Postcode</Label>
+                <Label>Postcode{isVIC && " *"}</Label>
                 <Input value={form.receivingPostcode} onChange={(e) => setForm((p) => ({ ...p, receivingPostcode: e.target.value }))} autoComplete="off" />
               </div>
             </div>
@@ -428,7 +442,7 @@ export function TransfersTab({
             <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
             <Button
               onClick={handleCreate}
-              disabled={isSubmitting || !form.reasonForTransfer || !form.receivingEntity || !form.transferAuthorizedBy || (requiresReceivingAuthority && !form.receivingLicense)}
+              disabled={isSubmitting || !form.reasonForTransfer || !form.receivingEntity || !form.transferAuthorizedBy || (requiresReceivingAuthority && !form.receivingLicense) || (isVIC && (!form.vicFateCode || !form.receivingSuburb.trim() || !form.receivingPostcode.trim()))}
             >
               {isSubmitting ? "Saving..." : "Record Transfer"}
             </Button>

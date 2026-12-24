@@ -37,7 +37,7 @@ const ANIMAL_SAFE_FIELDS = [
 	// silently dropped on save - the API returned 200 and the value never
 	// persisted, so the export column came out blank.
 	'vicAgeCode', 'vicInjuryCode', 'vicCauseCode', 'vicFateCode', 'vicFoundRef',
-	'wildlifeVictoriaRef',
+	'wildlifeVictoriaRef', 'deecaNotifiedAt',
 ] as const;
 
 function pickAnimalFields(data: Record<string, unknown>): Record<string, unknown> {
@@ -97,11 +97,17 @@ export async function createAnimal(animalData: any, client?: any): Promise<Anima
 	});
 }
 
-export async function updateAnimal(id: string, animalData: any, orgId?: string): Promise<Animal> {
+/** `onlyIf`: save only while these columns still hold these values, otherwise throw (P2025). */
+export async function updateAnimal(
+	id: string,
+	animalData: any,
+	orgId?: string,
+	onlyIf?: Pick<Animal, 'dateFound' | 'deecaNotifiedAt' | 'carerId'>,
+): Promise<Animal> {
 	const safeFields = pickAnimalFields(animalData);
 	if (orgId) await ensureCarerProfile(prisma, safeFields.carerId, orgId);
 	return await prisma.animal.update({
-		where: { id },
+		where: { id, ...onlyIf },
 		data: safeFields as any,
 	});
 }

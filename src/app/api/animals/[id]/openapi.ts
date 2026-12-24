@@ -17,6 +17,8 @@ export const AnimalUpdateSchema = z
     notes: z.string().nullable().optional(),
     // The edit form sends null for a blank ID box; the route keeps the saved ID.
     orgAnimalId: z.string().nullable().optional(),
+    // Day DEECA was told about a threatened animal. Null clears it.
+    deecaNotifiedAt: z.string().nullable().optional(),
   })
   .passthrough()
   .openapi('AnimalUpdate');
@@ -34,7 +36,8 @@ export const updateAnimalContract = defineContract({
     401: { description: 'Unauthorized' },
     403: { description: 'Forbidden' },
     404: { description: 'Animal not found' },
-    422: { description: 'Invalid status transition or duplicate orgAnimalId' },
+    409: { description: 'The animal was changed by someone else at the same time' },
+    422: { description: 'Invalid status transition, duplicate orgAnimalId, invalid found date or impossible DEECA notified date' },
   },
   successStatus: 200,
 });

@@ -69,6 +69,23 @@ describe('keepUnseenFields', () => {
     expect(body).not.toHaveProperty('outcomeDate');
   });
 
+  it('sends a corrected date of death', () => {
+    const died = new Date('2026-12-20T13:00:00Z');
+    const result = keepUnseenFields(
+      { ...sent, status: 'DECEASED', outcomeDate: died },
+      { ...saved, status: 'DECEASED' },
+      { carer: 'user_1' }
+    );
+    expect(result.outcomeDate).toBe(died);
+    const unchanged = keepUnseenFields(
+      { ...sent, status: 'DECEASED', outcomeDate: died },
+      { ...saved, status: 'DECEASED', outcomeDate: died.toISOString() },
+      { carer: 'user_1' }
+    );
+    expect(unchanged).not.toHaveProperty('outcomeDate');
+    expect(result).not.toHaveProperty('outcome');
+  });
+
   it('still sends release details when the animal is being released now', () => {
     const released = new Date('2026-12-17T07:00:00Z');
     const result = keepUnseenFields(
@@ -81,9 +98,25 @@ describe('keepUnseenFields', () => {
   });
 
   it('keeps a carer who is missing from the list, but still lets the carer be changed or cleared', () => {
-    expect(keepUnseenFields({ ...sent, carerId: null }, saved, { carer: 'user_1' }).carerId).toBe('user_1');
+    expect(keepUnseenFields({ ...sent, carerId: null }, saved, { carer: 'user_1' })).not.toHaveProperty('carerId');
     expect(keepUnseenFields({ ...sent, carerId: 'user_2' }, saved, { carer: 'user_2' }).carerId).toBe('user_2');
     expect(keepUnseenFields({ ...sent, carerId: null }, saved, { carer: '' }).carerId).toBeNull();
+  });
+
+  it('only sends what was changed, so an old form cannot undo a transfer or handover', () => {
+    const found = new Date('2026-12-01T01:00:00Z');
+    const opened = { ...saved, name: 'Old name', vicFateCode: null, dateFound: found.toISOString(), rescueSuburb: '' };
+    const body = overTheWire(
+      keepUnseenFields({ ...sent, vicFateCode: null, dateFound: found, rescueSuburb: null }, opened, { carer: 'user_1' })
+    );
+    expect(body.name).toBe('Test Bat');
+    for (const key of ['status', 'carerId', 'vicFateCode', 'dateFound', 'rescueSuburb', 'species']) {
+      expect(body).not.toHaveProperty(key);
+    }
+    const chosen = keepUnseenFields({ ...sent, vicFateCode: '90' }, { ...opened, vicFateCode: '91' }, { carer: 'user_1' });
+    expect(chosen.vicFateCode).toBe('90');
+    const cleared = keepUnseenFields({ ...sent, vicFateCode: null }, { ...opened, vicFateCode: '91' }, { carer: 'user_1' });
+    expect(cleared.vicFateCode).toBeNull();
   });
 
   it('puts the full species name above the existing notes when the species becomes unlisted', () => {

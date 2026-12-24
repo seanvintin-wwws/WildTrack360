@@ -41,6 +41,7 @@ import { getCurrentJurisdiction } from "@/lib/config";
 import { AnimalStatus, RecordType } from "@prisma/client";
 import { AddAnimalDialog } from "@/components/add-animal-dialog";
 import { DeleteAnimalDialog } from "@/components/delete-animal-dialog";
+import { DeecaNotificationCard } from "@/components/deeca-notification-card";
 import { AnimalReminderAlert } from "@/components/animal-reminder-alert";
 import { ManageReminders } from "@/components/manage-reminders";
 import type { AnimalReminder } from "@/lib/types";
@@ -324,6 +325,14 @@ export default function AnimalDetailClient({
         </div>
         
         <main>
+          {jurisdiction === 'VIC' && (
+            <DeecaNotificationCard
+              animal={animal}
+              shelterName={organization?.name}
+              canEdit={canManagePhotos}
+              onSaved={(updated) => setAnimal((prev) => ({ ...prev, ...updated }))}
+            />
+          )}
           <Card className="mb-8 shadow-lg">
             <div className={getPhotoUrl(animal.photo) ? "grid grid-cols-1 md:grid-cols-3" : ""}>
               {getPhotoUrl(animal.photo) && (
@@ -352,6 +361,7 @@ export default function AnimalDetailClient({
                     <div className="flex items-center gap-2">
                       <User className="h-5 w-5 text-primary"/>
                       <span className="font-semibold" title="Current carer — appears as the Rehabilitator name on NSW annual reports">Carer:</span> {carerOptions.find(c => c.value === animal.carerId)?.label ?? '—'}
+                      {canManagePhotos && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -364,6 +374,7 @@ export default function AnimalDetailClient({
                         <UserPlus className="h-4 w-4 mr-1" />
                         {animal.carerId ? 'Change Carer' : 'Assign Carer'}
                       </Button>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <CalendarDays className="h-5 w-5 text-primary"/>
@@ -551,7 +562,7 @@ export default function AnimalDetailClient({
                         
                         {(animal.releaseAddress || animal.releaseSuburb || animal.releasePostcode) && (
                           <div>
-                            <h4 className="font-medium text-muted-foreground mb-1">Release Address:</h4>
+                            <h4 className="font-medium text-muted-foreground mb-1">{animal.status === AnimalStatus.TRANSFERRED ? 'Transferred To:' : 'Release Address:'}</h4>
                             <div className="ml-4 space-y-1">
                               {animal.releaseAddress && <div>{animal.releaseAddress}</div>}
                               {(animal.releaseSuburb || animal.releasePostcode) && (
@@ -645,7 +656,7 @@ export default function AnimalDetailClient({
                       <History className="h-3.5 w-3.5" /> Full Timeline
                     </TabsTrigger>
                   )}
-                  {jurisdiction === 'NSW' && (
+                  {(jurisdiction === 'NSW' || jurisdiction === 'VIC') && (
                     <TabsTrigger value="transfers" className="flex items-center gap-1">
                       <ArrowRightLeft className="h-3.5 w-3.5" /> Transfers
                       {transferCount > 0 && (
@@ -811,12 +822,13 @@ export default function AnimalDetailClient({
                   </TabsContent>
                 )}
 
-                {jurisdiction === 'NSW' && (
+                {(jurisdiction === 'NSW' || jurisdiction === 'VIC') && (
                   <TabsContent value="transfers" className="mt-4">
                     <TransfersTab
                       animalId={animal.id}
                       animalName={animal.name}
                       animalStatus={animal.status}
+                      jurisdiction={jurisdiction}
                       initialTransfers={initialTransfers}
                       canManageTransfers={canManageTransfers}
                       onAnimalStatusChange={(updatedAnimal) => {

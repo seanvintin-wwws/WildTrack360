@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   animalUpdateForTransfer,
   newAnimalStatusForTransfer,
+  vicTransferProblem,
 } from './transfer-effects';
 
 describe('newAnimalStatusForTransfer', () => {
@@ -18,6 +19,28 @@ describe('newAnimalStatusForTransfer', () => {
     expect(newAnimalStatusForTransfer('INTER_ORGANISATION', 'IN_CARE')).toBe('TRANSFERRED');
     expect(newAnimalStatusForTransfer('VET_TRANSFER', 'IN_CARE')).toBe('TRANSFERRED');
     expect(newAnimalStatusForTransfer('RELEASE_TRANSFER', 'IN_CARE')).toBe('TRANSFERRED');
+  });
+});
+
+describe('vicTransferProblem', () => {
+  const ok = {
+    transferType: 'INTER_ORGANISATION' as const,
+    transferDate: new Date('2026-12-18'),
+    dateFound: new Date('2026-12-05'),
+    vic: { fateCode: '90', suburb: 'Sampletown', postcode: '3999' },
+    now: new Date('2026-12-24T02:00:00Z'),
+  };
+
+  it('accepts a complete transfer', () => {
+    expect(vicTransferProblem(ok)).toBeNull();
+  });
+
+  it('refuses a fate that is not a transfer, a missing place and impossible dates', () => {
+    expect(vicTransferProblem({ ...ok, vic: { ...ok.vic, fateCode: '80' } })).toMatch(/Choose where/);
+    expect(vicTransferProblem({ ...ok, transferType: 'INTERNAL_CARER' })).toMatch(/Choose where/);
+    expect(vicTransferProblem({ ...ok, vic: { ...ok.vic, postcode: '' } })).toMatch(/suburb and postcode/);
+    expect(vicTransferProblem({ ...ok, transferDate: new Date('2026-12-25') })).toMatch(/future/);
+    expect(vicTransferProblem({ ...ok, transferDate: new Date('2026-12-04') })).toMatch(/before/);
   });
 });
 
@@ -64,6 +87,21 @@ describe('animalUpdateForTransfer', () => {
     });
     // Non-internal transfers do NOT reassign carerId — the animal is leaving this org.
     expect('carerId' in patch).toBe(false);
+  });
+
+  it('records what the DEECA record sheet needs for a Victorian transfer', () => {
+    const patch = animalUpdateForTransfer({
+      ...baseInput,
+      newStatus: 'TRANSFERRED',
+      transferType: 'INTER_ORGANISATION',
+      vic: { fateCode: '90', suburb: 'Sampletown', postcode: '3999' },
+    });
+    expect(patch).toMatchObject({
+      vicFateCode: '90',
+      outcome: 'Transferred to other shelter',
+      releaseSuburb: 'Sampletown',
+      releasePostcode: '3999',
+    });
   });
 
   it('permanent-care placement stamps outcome and does not reassign carerId', () => {

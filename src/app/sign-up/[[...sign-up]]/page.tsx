@@ -31,7 +31,7 @@ export default function SignUpPage() {
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-gradient-to-b from-background to-muted/20">
-      <SignUp />
+      <SignUp fallbackRedirectUrl="/" />
     </div>
   );
 }
