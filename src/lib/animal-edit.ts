@@ -8,6 +8,7 @@ type SavedAnimal = {
   notes: string | null;
   carerId: string | null;
   outcomeDate?: Date | string | null;
+  vicFateCode?: string | null;
 };
 
 type EditPayload = {
@@ -23,11 +24,18 @@ const OUTCOME_FIELDS = [
   'releaseAddress', 'releaseSuburb', 'releasePostcode', 'releaseNotes',
 ] as const;
 
+/** Same value once it reaches the server: blank is null and dates are text. */
+const sameValue = (a: unknown, b: unknown) =>
+  JSON.stringify(a === '' ? null : a ?? null) === JSON.stringify(b === '' ? null : b ?? null);
+
 /**
  * The Edit Animal form fills in some fields it never shows: notes, and the
  * release and outcome details. Sending those on an edit wipes what is saved, so
  * leave them out unless the edit really changes them. A field that is left out
  * stays as it is in the database.
+ *
+ * Anything nobody changed is left out too. Otherwise a form opened before a
+ * transfer or handover would put the old status, fate or carer back.
  */
 export function keepUnseenFields<T extends EditPayload>(
   payload: T,
@@ -64,6 +72,11 @@ export function keepUnseenFields<T extends EditPayload>(
   // The form blanks a carer who isn't in its list. Keep them if nobody changed it.
   if (!payload.carerId && saved.carerId && form.carer === saved.carerId) {
     result.carerId = saved.carerId;
+  }
+
+  const before = saved as Record<string, unknown>;
+  for (const field of Object.keys(result)) {
+    if (field in before && sameValue(result[field], before[field])) delete result[field];
   }
 
   return result as unknown as Omit<T, 'notes'> & { notes?: string | null };
