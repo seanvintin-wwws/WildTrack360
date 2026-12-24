@@ -367,7 +367,7 @@ function ThreatenedSpeciesReminder({
   const entry = species?.find((s: any) => typeof s !== 'string' && (s.value || s.label) === picked)
   const match =
     picked === SPECIES_NOT_LISTED
-      ? threatenedInVictoria(typed)
+      ? threatenedInVictoria(typed, typed)
       : threatenedInVictoria(picked, entry?.scientificName)
   if (!match) return null
 
@@ -1474,6 +1474,8 @@ export function AddAnimalDialog({
                       field.onChange(value)
                       // Back in care, so an old fate would be wrong on the record sheet.
                       if (value === 'IN_CARE' || value === 'READY_FOR_RELEASE') form.setValue('vicFateCode', '')
+                      // Changed their mind: put the saved fate back.
+                      else if (value === animalToEdit?.status) form.setValue('vicFateCode', animalToEdit.vicFateCode || '')
                     }}
                     value={field.value}
                   >

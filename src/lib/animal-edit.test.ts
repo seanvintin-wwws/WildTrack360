@@ -77,6 +77,12 @@ describe('keepUnseenFields', () => {
       { carer: 'user_1' }
     );
     expect(result.outcomeDate).toBe(died);
+    const unchanged = keepUnseenFields(
+      { ...sent, status: 'DECEASED', outcomeDate: died },
+      { ...saved, status: 'DECEASED', outcomeDate: died.toISOString() },
+      { carer: 'user_1' }
+    );
+    expect(unchanged).not.toHaveProperty('outcomeDate');
     expect(result).not.toHaveProperty('outcome');
   });
 

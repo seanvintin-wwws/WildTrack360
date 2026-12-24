@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deecaNotifiedProblem, draftDeecaEmail, mailtoLink, threatenedMatchForAnimal } from './deeca-notification';
+import { deecaNotifiedProblem, draftDeecaEmail, mailtoLink, parseRealDate, threatenedMatchForAnimal } from './deeca-notification';
 
 const animal = {
   species: 'Grey-headed Flying Fox',
@@ -33,6 +33,11 @@ describe('draftDeecaEmail', () => {
     expect(draftDeecaEmail(typed, threatenedMatchForAnimal(typed)!).body).toContain('Species: Powerful Owl');
   });
 
+  it('recognises a typed-in scientific name', () => {
+    const match = threatenedMatchForAnimal({ species: 'Species not listed', notes: 'Full species name: Ninox strenua' });
+    expect(match?.taxa[0].name).toBe('Powerful Owl');
+  });
+
   it('is offered only for threatened species', () => {
     expect(threatenedMatchForAnimal({ species: 'Common wombat' })).toBeNull();
   });
@@ -40,6 +45,12 @@ describe('draftDeecaEmail', () => {
 
 it('makes an email link with the punctuation escaped and no recipient', () => {
   expect(mailtoLink({ subject: 'A & B', body: 'one\ntwo?' })).toBe('mailto:?subject=A%20%26%20B&body=one%0D%0Atwo%3F');
+});
+
+it('refuses dates that do not exist', () => {
+  expect(parseRealDate('2026-12-24')).toEqual(new Date('2026-12-24'));
+  expect(parseRealDate('2028-02-29T00:00:00.000Z')).toEqual(new Date('2028-02-29'));
+  for (const bad of ['2026-02-30', '2026-13-01', '2026-02-29T00:00:00Z', 'nonsense', '']) expect(parseRealDate(bad)).toBeNull();
 });
 
 it('refuses impossible notified dates, by the Victorian day', () => {

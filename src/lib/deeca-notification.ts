@@ -25,7 +25,9 @@ export function notifiableSpeciesName(animal: Pick<NotifiableAnimal, 'species' |
 }
 
 export function threatenedMatchForAnimal(animal: Pick<NotifiableAnimal, 'species' | 'notes'>): ThreatenedMatch | null {
-  return threatenedInVictoria(notifiableSpeciesName(animal));
+  const name = notifiableSpeciesName(animal);
+  // A typed-in name can be the scientific one.
+  return threatenedInVictoria(name, animal.species === SPECIES_NOT_LISTED ? name : undefined);
 }
 
 /**
@@ -81,6 +83,14 @@ export function draftDeecaEmail(
 export function mailtoLink(email: { subject: string; body: string }): string {
   const body = email.body.replace(/\n/g, '\r\n');
   return `mailto:?subject=${encodeURIComponent(email.subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** Reads a date, refusing ones that don't exist (JavaScript turns 30 February into 2 March). */
+export function parseRealDate(value: unknown): Date | null {
+  const [, year, month, day] = String(value).match(/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/) ?? [];
+  if (!year || Number(day) < 1 || Number(day) > new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate()) return null;
+  const date = new Date(String(value));
+  return Number.isNaN(date.valueOf()) ? null : date;
 }
 
 /** Why a "DEECA notified" date can't be saved, or null when it is fine. */

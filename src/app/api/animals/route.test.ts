@@ -201,6 +201,14 @@ describe('POST /api/animals', () => {
     expect(mockCreateAnimal).toHaveBeenCalledOnce();
   });
 
+  it('leaves the DEECA notified date to be recorded later', async () => {
+    const res = await POST(
+      req('POST', { name: 'Joey', species: 'Koala', status: 'IN_CARE', dateFound: '2026-01-01', deecaNotifiedAt: '2099-01-01' }),
+    );
+    expect(res.status).toBe(201);
+    expect(mockCreateAnimal.mock.calls[0][0]).not.toHaveProperty('deecaNotifiedAt');
+  });
+
   it('refuses to create an animal when no organisation is active in the session', async () => {
     mockAuth.mockResolvedValue({ userId: 'user-1', orgId: null });
     const res = await POST(

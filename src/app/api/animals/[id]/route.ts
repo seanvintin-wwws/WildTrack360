@@ -6,7 +6,7 @@ import { Prisma, type AnimalStatus } from '@prisma/client'
 import { canAccessAnimal, getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { route } from '@/lib/openapi/route'
-import { deecaNotifiedProblem } from '@/lib/deeca-notification'
+import { deecaNotifiedProblem, parseRealDate } from '@/lib/deeca-notification'
 import { updateAnimalContract, deleteAnimalContract } from './openapi'
 
 export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
@@ -43,10 +43,17 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
     }
 
     if (data.deecaNotifiedAt) {
-      const notifiedAt = new Date(data.deecaNotifiedAt as string)
-      const problem = deecaNotifiedProblem(notifiedAt, animal.dateFound)
-      if (problem) return NextResponse.json({ error: problem }, { status: 422 })
+      const notifiedAt = parseRealDate(data.deecaNotifiedAt)
+      if (!notifiedAt) return NextResponse.json({ error: 'Enter the date DEECA was notified.' }, { status: 422 })
       data.deecaNotifiedAt = notifiedAt
+    } else if ('deecaNotifiedAt' in data) {
+      data.deecaNotifiedAt = null
+    }
+    // Check the dates as they will be saved, whichever of the two is changing.
+    const notifiedAt = ('deecaNotifiedAt' in data ? data.deecaNotifiedAt : animal.deecaNotifiedAt) as Date | null
+    if (notifiedAt && ('deecaNotifiedAt' in data || data.dateFound)) {
+      const problem = deecaNotifiedProblem(notifiedAt, (data.dateFound as string) || animal.dateFound)
+      if (problem) return NextResponse.json({ error: problem }, { status: 422 })
     }
 
     // Compliance guardrails: validate status transitions

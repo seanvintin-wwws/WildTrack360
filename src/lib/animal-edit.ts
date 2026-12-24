@@ -7,6 +7,7 @@ type SavedAnimal = {
   status: string;
   notes: string | null;
   carerId: string | null;
+  outcomeDate?: Date | string | null;
 };
 
 type EditPayload = {
@@ -52,8 +53,12 @@ export function keepUnseenFields<T extends EditPayload>(
 
   if (payload.status === saved.status) {
     for (const field of OUTCOME_FIELDS) delete result[field];
-    // The form does show the date of death, so that one can be corrected.
-    if (payload.status === 'DECEASED' && payload.outcomeDate) result.outcomeDate = payload.outcomeDate;
+    // The form does show the date of death, so that one can be corrected. Only
+    // send a changed one, or it could undo someone else's correction.
+    const savedTime = saved.outcomeDate ? new Date(saved.outcomeDate).getTime() : null;
+    if (payload.status === 'DECEASED' && payload.outcomeDate && payload.outcomeDate.getTime() !== savedTime) {
+      result.outcomeDate = payload.outcomeDate;
+    }
   }
 
   // The form blanks a carer who isn't in its list. Keep them if nobody changed it.

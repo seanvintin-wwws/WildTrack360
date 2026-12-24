@@ -105,6 +105,9 @@ export const POST = route(createAnimalContract, async ({ body }) => {
 			}
 		}
 
+		// Recorded later on the animal's page, where the date is checked.
+		delete data.deecaNotifiedAt
+
 		const autoGenerate = data._autoGenerateOrgAnimalId === true
 		delete data._autoGenerateOrgAnimalId
 

@@ -6,6 +6,7 @@ import { getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { validateTransferRecord } from '@/lib/compliance-guardrails'
 import { animalUpdateForTransfer, newAnimalStatusForTransfer, vicTransferProblem, type TransferType } from '@/lib/transfer-effects'
+import { getServerJurisdiction } from '@/lib/server-config'
 import { route } from '@/lib/openapi/route'
 import { listTransfersContract, createTransferContract } from './openapi'
 
@@ -71,8 +72,12 @@ export const POST = route(createTransferContract, async ({ body }) => {
   if (!validation.allowed) return NextResponse.json({ error: validation.reason }, { status: 422 })
 
   const vicFateCode = body.vicFateCode?.trim()
-  const vic = vicFateCode
-    ? { fateCode: vicFateCode, suburb: body.receivingSuburb?.trim() ?? '', postcode: body.receivingPostcode?.trim() ?? '' }
+  const isVic = (await getServerJurisdiction(orgId)) === 'VIC'
+  if (vicFateCode && !isVic)
+    return NextResponse.json({ error: 'DEECA fate codes are only for Victorian shelters. If yours is one, please try again.' }, { status: 422 })
+  // DEECA's record sheet needs these whenever an animal leaves a Victorian shelter.
+  const vic = isVic && (vicFateCode || transferType !== 'INTERNAL_CARER')
+    ? { fateCode: vicFateCode ?? '', suburb: body.receivingSuburb?.trim() ?? '', postcode: body.receivingPostcode?.trim() ?? '' }
     : null
   if (vic) {
     const problem = vicTransferProblem({ transferType, transferDate: parsedTransferDate, dateFound: animal.dateFound, vic })

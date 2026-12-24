@@ -101,6 +101,24 @@ describe('PATCH /api/animals/[id]', () => {
     }
   });
 
+  it('checks the DEECA notified date against the found date that will be saved', async () => {
+    const ok = await PATCH(patchReq({ deecaNotifiedAt: '2026-01-05' }), ctx);
+    expect(ok.status).toBe(200);
+    expect((await PATCH(patchReq({ deecaNotifiedAt: null }), ctx)).status).toBe(200);
+    mockUpdateAnimal.mockClear();
+    for (const bad of [
+      { deecaNotifiedAt: '2026-02-30' },
+      { deecaNotifiedAt: '2025-12-01' },
+      { deecaNotifiedAt: '2026-01-05', dateFound: '2026-01-10T00:00:00Z' },
+    ]) {
+      expect((await PATCH(patchReq(bad), ctx)).status).toBe(422);
+    }
+    mockFindFirst.mockResolvedValue({ ...animal, deecaNotifiedAt: new Date('2026-01-05') });
+    expect((await PATCH(patchReq({ dateFound: '2026-01-10T00:00:00Z' }), ctx)).status).toBe(422);
+    expect(mockUpdateAnimal).not.toHaveBeenCalled();
+    expect((await PATCH(patchReq({ name: 'Updated' }), ctx)).status).toBe(200);
+  });
+
   it('still saves a changed ID', async () => {
     mockFindFirst.mockResolvedValueOnce(animal).mockResolvedValueOnce(null);
     const res = await PATCH(patchReq({ orgAnimalId: 'ORG-2026-0099' }), ctx);
