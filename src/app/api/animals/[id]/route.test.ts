@@ -150,6 +150,8 @@ describe('PATCH /api/animals/[id]', () => {
     expect(mockUpdateAnimal).not.toHaveBeenCalled();
     // The edit form sends the carer back unchanged.
     expect((await PATCH(patchReq({ name: 'Updated', carerId: 'user-2' }), ctx)).status).toBe(200);
+    // It isn't saved again, so it can't undo a handover made meanwhile.
+    expect(mockUpdateAnimal.mock.calls[0][1]).not.toHaveProperty('carerId');
     mockFindFirst.mockResolvedValue({ ...animal, carerId: 'user-1' });
     expect((await PATCH(patchReq({ carerId: 'user-2' }), ctx)).status).toBe(200);
     mockGetUserRole.mockResolvedValue('COORDINATOR_ALL');

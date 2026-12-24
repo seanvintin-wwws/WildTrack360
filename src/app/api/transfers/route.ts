@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/clerk-server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { canAccessAnimal, getUserRole, hasPermission } from '@/lib/rbac'
+import { canAccessAnimal, getAuthorisedSpecies, getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { validateTransferRecord } from '@/lib/compliance-guardrails'
 import { animalUpdateForTransfer, newAnimalStatusForTransfer, vicTransferProblem, type TransferType } from '@/lib/transfer-effects'
@@ -26,9 +26,19 @@ function parseTransferType(raw: unknown): TransferType | null {
 export const GET = route(listTransfersContract, async ({ query }) => {
   const { userId, orgId } = await auth()
   if (!userId || !orgId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  // Transfers hold the receiving person's contact details.
+  if (!hasPermission(await getUserRole(userId, orgId), 'compliance:manage_transfers'))
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   try {
-    const where: Record<string, unknown> = { clerkOrganizationId: orgId }
+    const where: Prisma.AnimalTransferWhereInput = { clerkOrganizationId: orgId }
     if (query.animalId) where.animalId = query.animalId
+    // Same animals as canAccessAnimal: null means every species.
+    const species = await getAuthorisedSpecies(userId, orgId)
+    if (species) {
+      where.animal = {
+        OR: [{ carerId: userId }, ...species.map((s) => ({ species: { equals: s, mode: 'insensitive' as const } }))],
+      }
+    }
     const transfers = await prisma.animalTransfer.findMany({
       where,
       include: { animal: { select: { id: true, name: true, species: true } } },
@@ -75,9 +85,10 @@ export const POST = route(createTransferContract, async ({ body }) => {
   if (!validation.allowed) return NextResponse.json({ error: validation.reason }, { status: 422 })
 
   const vicFateCode = body.vicFateCode?.trim()
-  let isVic: boolean
+  let isVic = false
   try {
-    isVic = (await lookUpJurisdiction(orgId)) === 'VIC'
+    // A handover inside the shelter has no state rules, so it doesn't need the lookup.
+    if (vicFateCode || transferType !== 'INTERNAL_CARER') isVic = (await lookUpJurisdiction(orgId)) === 'VIC'
   } catch (e) {
     console.error('Could not look up the shelter state for a transfer:', e)
     return NextResponse.json({ error: "We couldn't check which state your shelter is in, so nothing was saved. Please try again." }, { status: 503 })
@@ -89,6 +100,9 @@ export const POST = route(createTransferContract, async ({ body }) => {
     ? { fateCode: vicFateCode ?? '', suburb: body.receivingSuburb?.trim() ?? '', postcode: body.receivingPostcode?.trim() ?? '' }
     : null
   if (vic) {
+    // Otherwise a repeat would overwrite the fate and place already on the record sheet.
+    if (['TRANSFERRED', 'RELEASED', 'DECEASED'].includes(animal.status))
+      return NextResponse.json({ error: 'This animal has already left care, so another transfer cannot be recorded.' }, { status: 422 })
     const problem = vicTransferProblem({ transferType, transferDate: parsedTransferDate, dateFound: animal.dateFound, vic })
     if (problem) return NextResponse.json({ error: problem }, { status: 422 })
   }

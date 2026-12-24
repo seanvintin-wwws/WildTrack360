@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-const { mockAuth, mockPrisma, mockLogAudit, mockGetUserRole, mockHasPermission, mockCanAccess, mockJurisdiction } = vi.hoisted(() => ({
+const { mockAuth, mockPrisma, mockLogAudit, mockGetUserRole, mockHasPermission, mockCanAccess, mockSpecies, mockJurisdiction } = vi.hoisted(() => ({
   mockAuth: vi.fn(),
   mockPrisma: {
     animalTransfer: { findMany: vi.fn(), create: vi.fn() },
@@ -13,13 +13,14 @@ const { mockAuth, mockPrisma, mockLogAudit, mockGetUserRole, mockHasPermission, 
   mockGetUserRole: vi.fn(),
   mockHasPermission: vi.fn(),
   mockCanAccess: vi.fn(),
+  mockSpecies: vi.fn(),
   mockJurisdiction: vi.fn(),
 }));
 
 vi.mock('@/lib/clerk-server', () => ({ auth: mockAuth }));
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
 vi.mock('@/lib/audit', () => ({ logAudit: mockLogAudit }));
-vi.mock('@/lib/rbac', () => ({ getUserRole: mockGetUserRole, hasPermission: mockHasPermission, canAccessAnimal: mockCanAccess }));
+vi.mock('@/lib/rbac', () => ({ getUserRole: mockGetUserRole, hasPermission: mockHasPermission, canAccessAnimal: mockCanAccess, getAuthorisedSpecies: mockSpecies }));
 vi.mock('@/lib/compliance-guardrails', () => ({ validateTransferRecord: () => ({ allowed: true }) }));
 vi.mock('@/lib/server-config', () => ({ lookUpJurisdiction: mockJurisdiction }));
 vi.mock('@/lib/transfer-effects', async (original) => ({
@@ -83,6 +84,19 @@ describe('GET /api/transfers', () => {
     vi.clearAllMocks();
     mockAuth.mockResolvedValue({ userId: 'user-1', orgId: 'org-1' });
     mockPrisma.animalTransfer.findMany.mockResolvedValue([baseTransfer]);
+    mockHasPermission.mockReturnValue(true);
+    mockSpecies.mockResolvedValue(null);
+  });
+
+  it('is only for people who manage transfers, and only their animals', async () => {
+    mockSpecies.mockResolvedValue(['Echidna']);
+    expect((await GET(getReq())).status).toBe(200);
+    expect(mockPrisma.animalTransfer.findMany.mock.calls[0][0].where.animal.OR).toEqual([
+      { carerId: 'user-1' }, { species: { equals: 'Echidna', mode: 'insensitive' } },
+    ]);
+    mockHasPermission.mockReturnValue(false);
+    expect((await GET(getReq())).status).toBe(403);
+    expect(mockPrisma.animalTransfer.findMany).toHaveBeenCalledTimes(1);
   });
 
   it('returns 200 with schema-valid transfer list', async () => {
@@ -163,5 +177,19 @@ describe('POST /api/transfers', () => {
     expect((await POST(postReq(sent))).status).toBe(422);
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     expect((await POST(postReq({ ...sent, ...vicDetails }))).status).toBe(201);
+    // A repeat must not overwrite where the animal went.
+    mockPrisma.animal.findFirst.mockResolvedValue({ ...baseAnimal, status: 'TRANSFERRED' });
+    expect((await POST(postReq({ ...sent, ...vicDetails }))).status).toBe(422);
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not need the state lookup for a handover inside the shelter', async () => {
+    mockJurisdiction.mockRejectedValue(new Error('Clerk is down'));
+    mockPrisma.carerProfile.findFirst.mockResolvedValue({ id: 'user-2' });
+    const res = await POST(postReq({
+      animalId: 'animal-1', transferDate: '2026-01-01', reasonForTransfer: 'New carer',
+      receivingEntity: 'Carer', transferType: 'INTERNAL_CARER', toCarerId: 'user-2',
+    }));
+    expect(res.status).toBe(201);
   });
 });

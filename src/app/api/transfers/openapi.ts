@@ -115,6 +115,7 @@ export const listTransfersContract = defineContract({
   responses: {
     200: { description: 'Transfer list', schema: z.array(AnimalTransferSchema) },
     401: { description: 'Unauthorized' },
+    403: { description: 'Forbidden' },
   },
   successStatus: 200,
 });
@@ -149,6 +150,7 @@ export const getTransferContract = defineContract({
   responses: {
     200: { description: 'The transfer', schema: AnimalTransferSchema },
     401: { description: 'Unauthorized' },
+    403: { description: 'Forbidden' },
     404: { description: 'Not found' },
   },
   successStatus: 200,

@@ -153,7 +153,12 @@ export function TransfersTab({
       const res = await fetch(`/api/transfers/${transferId}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete transfer");
       setTransfers((prev) => prev.filter((t) => t.id !== transferId));
-      toast({ title: "Deleted", description: "Transfer record deleted." });
+      toast({
+        title: "Deleted",
+        description: animalStatus === "TRANSFERRED"
+          ? `Transfer record deleted. ${animalName} is still marked as transferred. Use Edit Animal to correct the status and fate.`
+          : "Transfer record deleted.",
+      });
     } catch (e) {
       toast({ variant: "destructive", title: "Error", description: e instanceof Error ? e.message : "Failed to delete" });
     }

@@ -51,6 +51,8 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
     if (carerChanging && role === 'CARER_ALL' && animal.carerId !== userId) {
       return NextResponse.json({ error: "Only a coordinator or the animal's own carer can change its carer." }, { status: 403 })
     }
+    // An unchanged carer isn't saved again, or it could undo a handover made meanwhile.
+    if (!carerChanging) delete data.carerId
     if (data.dateFound != null && (typeof data.dateFound !== 'string' || isNaN(Date.parse(data.dateFound)))) {
       return NextResponse.json({ error: 'Enter the date the animal was found.' }, { status: 422 })
     }
