@@ -93,6 +93,11 @@ export function parseRealDate(value: unknown): Date | null {
   return Number.isNaN(date.valueOf()) ? null : date;
 }
 
+/** The notes say DEECA was told but the date was not kept, e.g. "DEECA notified, date not recorded". */
+export function notifiedWithoutDate(notes: string | null | undefined): boolean {
+  return /\bDEECA notified\b[^.?\n]*\bdate not recorded\b/i.test(notes ?? '');
+}
+
 /** Why a "DEECA notified" date can't be saved, or null when it is fine. */
 export function deecaNotifiedProblem(notifiedAt: Date, dateFound: Date | string, now?: Date): string | null {
   const day = vicIsoDate(notifiedAt);

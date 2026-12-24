@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deecaNotifiedProblem, draftDeecaEmail, mailtoLink, parseRealDate, threatenedMatchForAnimal } from './deeca-notification';
+import { deecaNotifiedProblem, draftDeecaEmail, mailtoLink, notifiedWithoutDate, parseRealDate, threatenedMatchForAnimal } from './deeca-notification';
 
 const animal = {
   species: 'Grey-headed Flying Fox',
@@ -60,4 +60,12 @@ it('refuses impossible notified dates, by the Victorian day', () => {
   expect(deecaNotifiedProblem(new Date('2026-12-25'), animal.dateFound, now)).toMatch(/future/);
   expect(deecaNotifiedProblem(new Date('2026-12-20'), animal.dateFound, now)).toMatch(/before/);
   expect(deecaNotifiedProblem(new Date('nonsense'), animal.dateFound, now)).toMatch(/Enter/);
+});
+
+it('accepts a note that DEECA was notified without a date', () => {
+  expect(notifiedWithoutDate('Fed well. DEECA notified (Condition 13), confirmed by the shelter 24/12/2026; notification date not recorded.')).toBe(true);
+  expect(notifiedWithoutDate('DEECA notified, date not recorded')).toBe(true);
+  expect(notifiedWithoutDate('DEECA to be notified. Intake date not recorded.')).toBe(false);
+  expect(notifiedWithoutDate('DEECA notified? No. Weight date not recorded.')).toBe(false);
+  expect(notifiedWithoutDate(null)).toBe(false);
 });

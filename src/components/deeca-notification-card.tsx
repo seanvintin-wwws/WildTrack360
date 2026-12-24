@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { draftDeecaEmail, mailtoLink, threatenedMatchForAnimal } from "@/lib/deeca-notification";
+import { draftDeecaEmail, mailtoLink, notifiedWithoutDate, threatenedMatchForAnimal } from "@/lib/deeca-notification";
 import { formatVicDate, vicIsoDate } from "@/lib/vic-date";
 
 /** Condition 13: tell DEECA about a threatened animal, and keep the date it was done. */
@@ -65,22 +65,24 @@ export function DeecaNotificationCard({
     }
   };
 
-  if (animal.deecaNotifiedAt && !editing) {
+  if ((animal.deecaNotifiedAt || notifiedWithoutDate(animal.notes)) && !editing) {
     return (
       <Alert role="status" className="mb-8 border-green-300 bg-green-50">
         <CheckCircle2 className="h-5 w-5 text-green-700" />
         <AlertDescription className="flex flex-wrap items-center gap-3 text-base text-green-900">
-          <span className="font-semibold">DEECA notified {formatVicDate(animal.deecaNotifiedAt)}</span>
+          <span className="font-semibold">
+            DEECA notified{animal.deecaNotifiedAt ? ` ${formatVicDate(animal.deecaNotifiedAt)}` : ", date not recorded"}
+          </span>
           {canEdit && (
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
-                setDay(vicIsoDate(animal.deecaNotifiedAt));
+                setDay(animal.deecaNotifiedAt ? vicIsoDate(animal.deecaNotifiedAt) : "");
                 setEditing(true);
               }}
             >
-              Change
+              {animal.deecaNotifiedAt ? "Change" : "Add date"}
             </Button>
           )}
         </AlertDescription>
@@ -133,13 +135,21 @@ export function DeecaNotificationCard({
             </Button>
             {editing && (
               <>
-                <Button variant="outline" disabled={saving} onClick={() => save(null)}>
-                  Remove date
-                </Button>
+                {animal.deecaNotifiedAt && (
+                  <Button variant="outline" disabled={saving} onClick={() => save(null)}>
+                    Remove date
+                  </Button>
+                )}
                 <Button variant="ghost" disabled={saving} onClick={() => setEditing(false)}>
                   Cancel
                 </Button>
               </>
+            )}
+            {!editing && (
+              <p className="w-full text-sm">
+                Already told DEECA but don&apos;t have the date? Write &quot;DEECA notified, date not recorded&quot; in the
+                animal&apos;s notes and this warning will clear.
+              </p>
             )}
           </div>
         )}
