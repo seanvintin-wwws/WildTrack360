@@ -1385,9 +1385,8 @@ export function AddAnimalDialog({
               name="carer"
               render={({ field }) => {
                 const validCarers = (carers || []).filter((c: any) => c.value);
-                if (validCarers.length === 0 && field.value) {
-                  field.onChange('');
-                }
+                // Don't blank the carer while the list is empty: it may still be loading,
+                // and saving would then take the animal off its carer.
                 return (
                   <FormItem>
                     <FormLabel>Carer</FormLabel>
@@ -1529,6 +1528,11 @@ export function AddAnimalDialog({
                         />
                       </PopoverContent>
                     </Popover>
+                    {field.value && !(animalToEdit && savedDateOfDeath(animalToEdit)) && (
+                      <Button type="button" variant="link" className="h-auto self-start p-0" onClick={() => field.onChange(undefined)}>
+                        Clear date
+                      </Button>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}

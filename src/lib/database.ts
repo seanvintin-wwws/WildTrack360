@@ -102,7 +102,7 @@ export async function updateAnimal(
 	id: string,
 	animalData: any,
 	orgId?: string,
-	onlyIf?: Pick<Animal, 'dateFound' | 'deecaNotifiedAt'>,
+	onlyIf?: Pick<Animal, 'dateFound' | 'deecaNotifiedAt' | 'carerId'>,
 ): Promise<Animal> {
 	const safeFields = pickAnimalFields(animalData);
 	if (orgId) await ensureCarerProfile(prisma, safeFields.carerId, orgId);

@@ -138,7 +138,30 @@ describe('PATCH /api/animals/[id]', () => {
     );
     const res = await PATCH(patchReq({ dateFound: '2026-01-02T00:00:00Z' }), ctx);
     expect(res.status).toBe(409);
-    expect(mockUpdateAnimal.mock.calls[1][3]).toEqual({ dateFound: D, deecaNotifiedAt: null });
+    expect(mockUpdateAnimal.mock.calls[1][3]).toEqual({ dateFound: D, deecaNotifiedAt: null, carerId: null });
+  });
+
+  it('stops an all-records carer taking over an animal that is not theirs', async () => {
+    mockGetUserRole.mockResolvedValue('CARER_ALL');
+    mockFindFirst.mockResolvedValue({ ...animal, carerId: 'user-2' });
+    for (const carerId of ['user-1', null]) {
+      expect((await PATCH(patchReq({ carerId }), ctx)).status).toBe(403);
+    }
+    expect(mockUpdateAnimal).not.toHaveBeenCalled();
+    // The edit form sends the carer back unchanged.
+    expect((await PATCH(patchReq({ name: 'Updated', carerId: 'user-2' }), ctx)).status).toBe(200);
+    mockFindFirst.mockResolvedValue({ ...animal, carerId: 'user-1' });
+    expect((await PATCH(patchReq({ carerId: 'user-2' }), ctx)).status).toBe(200);
+    mockGetUserRole.mockResolvedValue('COORDINATOR_ALL');
+    mockFindFirst.mockResolvedValue({ ...animal, carerId: 'user-2' });
+    expect((await PATCH(patchReq({ carerId: 'user-1' }), ctx)).status).toBe(200);
+  });
+
+  it('refuses a found date that is not a real date', async () => {
+    for (const dateFound of [{ set: '2026-01-10T00:00:00Z' }, 'nonsense', 5]) {
+      expect((await PATCH(patchReq({ dateFound }), ctx)).status).toBe(422);
+    }
+    expect(mockUpdateAnimal).not.toHaveBeenCalled();
   });
 
   it('still saves a changed ID', async () => {

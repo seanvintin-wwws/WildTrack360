@@ -46,6 +46,14 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
     if ('deecaNotifiedAt' in data && role === 'CARER_ALL' && animal.carerId !== userId) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
+    // Otherwise they could give themselves the animal first and then change the date.
+    const carerChanging = 'carerId' in data && (data.carerId || null) !== animal.carerId
+    if (carerChanging && role === 'CARER_ALL' && animal.carerId !== userId) {
+      return NextResponse.json({ error: "Only a coordinator or the animal's own carer can change its carer." }, { status: 403 })
+    }
+    if (data.dateFound != null && (typeof data.dateFound !== 'string' || isNaN(Date.parse(data.dateFound)))) {
+      return NextResponse.json({ error: 'Enter the date the animal was found.' }, { status: 422 })
+    }
     if (data.deecaNotifiedAt) {
       const notifiedAt = parseRealDate(data.deecaNotifiedAt)
       if (!notifiedAt) return NextResponse.json({ error: 'Enter the date DEECA was notified.' }, { status: 422 })
@@ -56,7 +64,7 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
     // Check the dates as they will be saved, whichever of the two is changing.
     const notifiedAt = ('deecaNotifiedAt' in data ? data.deecaNotifiedAt : animal.deecaNotifiedAt) as Date | null
     if (notifiedAt && ('deecaNotifiedAt' in data || data.dateFound)) {
-      const problem = deecaNotifiedProblem(notifiedAt, (data.dateFound as string) || animal.dateFound)
+      const problem = deecaNotifiedProblem(notifiedAt, data.dateFound || animal.dateFound)
       if (problem) return NextResponse.json({ error: problem }, { status: 422 })
     }
 
@@ -100,12 +108,12 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
       }
     }
 
-    // The two dates were checked against each other above, so only save if
-    // neither has been changed by someone else since.
-    const checkedDates = 'deecaNotifiedAt' in data || data.dateFound
-      ? { dateFound: animal.dateFound, deecaNotifiedAt: animal.deecaNotifiedAt }
+    // The checks above relied on these, so only save if nobody else has
+    // changed them since.
+    const checked = 'deecaNotifiedAt' in data || data.dateFound || carerChanging
+      ? { dateFound: animal.dateFound, deecaNotifiedAt: animal.deecaNotifiedAt, carerId: animal.carerId }
       : undefined
-    const updated = await updateAnimal(id, data, orgId, checkedDates)
+    const updated = await updateAnimal(id, data, orgId, checked)
     logAudit({ userId, orgId, action: 'UPDATE', entity: 'Animal', entityId: id, metadata: { fields: Object.keys(data) } })
     return { data: updated }
   } catch (e) {

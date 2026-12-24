@@ -6,7 +6,7 @@ import { canAccessAnimal, getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { validateTransferRecord } from '@/lib/compliance-guardrails'
 import { animalUpdateForTransfer, newAnimalStatusForTransfer, vicTransferProblem, type TransferType } from '@/lib/transfer-effects'
-import { getServerJurisdiction } from '@/lib/server-config'
+import { lookUpJurisdiction } from '@/lib/server-config'
 import { route } from '@/lib/openapi/route'
 import { listTransfersContract, createTransferContract } from './openapi'
 
@@ -75,7 +75,13 @@ export const POST = route(createTransferContract, async ({ body }) => {
   if (!validation.allowed) return NextResponse.json({ error: validation.reason }, { status: 422 })
 
   const vicFateCode = body.vicFateCode?.trim()
-  const isVic = (await getServerJurisdiction(orgId)) === 'VIC'
+  let isVic: boolean
+  try {
+    isVic = (await lookUpJurisdiction(orgId)) === 'VIC'
+  } catch (e) {
+    console.error('Could not look up the shelter state for a transfer:', e)
+    return NextResponse.json({ error: "We couldn't check which state your shelter is in, so nothing was saved. Please try again." }, { status: 503 })
+  }
   if (vicFateCode && !isVic)
     return NextResponse.json({ error: 'DEECA fate codes are only for Victorian shelters. If yours is one, please try again.' }, { status: 422 })
   // DEECA's record sheet needs these whenever an animal leaves a Victorian shelter.
@@ -146,11 +152,28 @@ export const POST = route(createTransferContract, async ({ body }) => {
           clerkOrganizationId: orgId,
         },
       }),
-      prisma.animal.update({ where: { id: body.animalId }, data: animalPatch }),
+      // Only if nobody has changed what was checked above. Otherwise neither is saved.
+      prisma.animal.update({
+        where: {
+          id: body.animalId,
+          clerkOrganizationId: orgId,
+          carerId: animal.carerId,
+          species: animal.species,
+          status: animal.status,
+          dateFound: animal.dateFound,
+        },
+        data: animalPatch,
+      }),
     ])
     logAudit({ userId, orgId, action: 'CREATE', entity: 'AnimalTransfer', entityId: transfer.id, metadata: { animalId: body.animalId, transferType, newAnimalStatus: newStatus } })
     return { data: { transfer, updatedAnimal }, status: 201 as const }
-  } catch {
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025') {
+      return NextResponse.json(
+        { error: 'Someone else has just changed this animal. Refresh the page and try again.' },
+        { status: 409 }
+      )
+    }
     return NextResponse.json({ error: 'Failed to create transfer' }, { status: 500 })
   }
 })

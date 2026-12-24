@@ -361,6 +361,7 @@ export default function AnimalDetailClient({
                     <div className="flex items-center gap-2">
                       <User className="h-5 w-5 text-primary"/>
                       <span className="font-semibold" title="Current carer — appears as the Rehabilitator name on NSW annual reports">Carer:</span> {carerOptions.find(c => c.value === animal.carerId)?.label ?? '—'}
+                      {canManagePhotos && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -373,6 +374,7 @@ export default function AnimalDetailClient({
                         <UserPlus className="h-4 w-4 mr-1" />
                         {animal.carerId ? 'Change Carer' : 'Assign Carer'}
                       </Button>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <CalendarDays className="h-5 w-5 text-primary"/>

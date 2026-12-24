@@ -122,6 +122,17 @@ export default async function AnimalDetailPage({ params }: { params: Promise<{ i
       })
     : [];
 
+  // Only people who manage transfers need the receiving person's contact details.
+  const visibleTransfers = canManageTransfers
+    ? transfers
+    : transfers.map((t) => ({
+        ...t,
+        receivingContactName: null,
+        receivingContactPhone: null,
+        receivingContactEmail: null,
+        receivingAddress: null,
+      }));
+
   return (
     <AnimalDetailClient
       initialAnimal={animal}
@@ -136,7 +147,7 @@ export default async function AnimalDetailPage({ params }: { params: Promise<{ i
       canRelease={canRelease}
       canManagePhotos={canManagePhotos}
       initialPermanentCareApplications={permanentCareApplications}
-      initialTransfers={transfers}
+      initialTransfers={visibleTransfers}
       canDraftPermanentCare={canDraftPermanentCare}
       canSubmitPermanentCare={canSubmitPermanentCare}
       canApprovePermanentCare={canApprovePermanentCare}

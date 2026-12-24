@@ -37,7 +37,7 @@ export const updateAnimalContract = defineContract({
     403: { description: 'Forbidden' },
     404: { description: 'Animal not found' },
     409: { description: 'The animal was changed by someone else at the same time' },
-    422: { description: 'Invalid status transition, duplicate orgAnimalId or impossible DEECA notified date' },
+    422: { description: 'Invalid status transition, duplicate orgAnimalId, invalid found date or impossible DEECA notified date' },
   },
   successStatus: 200,
 });

@@ -132,7 +132,9 @@ export const createTransferContract = defineContract({
     401: { description: 'Unauthorized' },
     403: { description: 'Forbidden' },
     404: { description: 'Animal not found' },
+    409: { description: 'The animal was changed by someone else at the same time' },
     422: { description: 'Business rule violation' },
+    503: { description: 'The shelter state could not be checked, so nothing was saved' },
   },
   successStatus: 201,
 });

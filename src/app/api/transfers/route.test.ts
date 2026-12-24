@@ -21,13 +21,14 @@ vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
 vi.mock('@/lib/audit', () => ({ logAudit: mockLogAudit }));
 vi.mock('@/lib/rbac', () => ({ getUserRole: mockGetUserRole, hasPermission: mockHasPermission, canAccessAnimal: mockCanAccess }));
 vi.mock('@/lib/compliance-guardrails', () => ({ validateTransferRecord: () => ({ allowed: true }) }));
-vi.mock('@/lib/server-config', () => ({ getServerJurisdiction: mockJurisdiction }));
+vi.mock('@/lib/server-config', () => ({ lookUpJurisdiction: mockJurisdiction }));
 vi.mock('@/lib/transfer-effects', async (original) => ({
   ...(await original<typeof import('@/lib/transfer-effects')>()),
   animalUpdateForTransfer: () => ({}),
   newAnimalStatusForTransfer: () => 'IN_TRANSFER',
 }));
 
+import { Prisma } from '@prisma/client';
 import { GET, POST } from './route';
 
 const D = new Date('2026-01-01T00:00:00.000Z');
@@ -134,6 +135,21 @@ describe('POST /api/transfers', () => {
     }));
     expect(res.status).toBe(403);
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing if the state lookup fails or the animal has just changed', async () => {
+    const sent = {
+      animalId: 'animal-1', transferDate: '2026-01-01', reasonForTransfer: 'Vet care',
+      receivingEntity: 'Vet Clinic', transferType: 'VET_TRANSFER',
+    };
+    mockJurisdiction.mockRejectedValueOnce(new Error('Clerk is down'));
+    expect((await POST(postReq(sent))).status).toBe(503);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    mockPrisma.$transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('No record found', { code: 'P2025', clientVersion: 'test' })
+    );
+    expect((await POST(postReq(sent))).status).toBe(409);
+    expect(mockPrisma.animal.update.mock.calls[0][0].where).toMatchObject({ clerkOrganizationId: 'org-1', carerId: null, status: 'INTAKE' });
   });
 
   it('needs the DEECA details for a Victorian shelter, and only there', async () => {
