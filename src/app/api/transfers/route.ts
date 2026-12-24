@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/lib/clerk-server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { getUserRole, hasPermission } from '@/lib/rbac'
+import { canAccessAnimal, getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { validateTransferRecord } from '@/lib/compliance-guardrails'
 import { animalUpdateForTransfer, newAnimalStatusForTransfer, vicTransferProblem, type TransferType } from '@/lib/transfer-effects'
@@ -54,6 +54,9 @@ export const POST = route(createTransferContract, async ({ body }) => {
 
   const animal = await prisma.animal.findFirst({ where: { id: body.animalId, clerkOrganizationId: orgId } })
   if (!animal) return NextResponse.json({ error: 'Animal not found' }, { status: 404 })
+  // A transfer changes the animal, so it needs the same access as editing it.
+  if (!(await canAccessAnimal(userId, orgId, animal)))
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   if (animal.status === 'PERMANENT_CARE')
     return NextResponse.json({ error: 'This animal is in NPWS-approved permanent care and cannot be transferred. Any change to placement must go through a new NPWS approval process.' }, { status: 422 })

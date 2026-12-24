@@ -30,6 +30,7 @@ vi.mock('@/lib/prisma', () => ({ prisma: { animal: { findFirst: mockFindFirst } 
 vi.mock('@/lib/database', () => ({ updateAnimal: mockUpdateAnimal, deleteAnimal: mockDeleteAnimal }));
 vi.mock('@/lib/audit', () => ({ logAudit: mockLogAudit }));
 
+import { Prisma } from '@prisma/client';
 import { PATCH, DELETE } from './route';
 
 const D = new Date('2026-01-01T00:00:00.000Z');
@@ -117,6 +118,27 @@ describe('PATCH /api/animals/[id]', () => {
     expect((await PATCH(patchReq({ dateFound: '2026-01-10T00:00:00Z' }), ctx)).status).toBe(422);
     expect(mockUpdateAnimal).not.toHaveBeenCalled();
     expect((await PATCH(patchReq({ name: 'Updated' }), ctx)).status).toBe(200);
+  });
+
+  it('lets an all-records carer set the DEECA date only on their own animals', async () => {
+    mockGetUserRole.mockResolvedValue('CARER_ALL');
+    expect((await PATCH(patchReq({ deecaNotifiedAt: '2026-01-05' }), ctx)).status).toBe(403);
+    expect((await PATCH(patchReq({ deecaNotifiedAt: null }), ctx)).status).toBe(403);
+    expect(mockUpdateAnimal).not.toHaveBeenCalled();
+    expect((await PATCH(patchReq({ name: 'Updated' }), ctx)).status).toBe(200);
+    mockFindFirst.mockResolvedValue({ ...animal, carerId: 'user-1' });
+    expect((await PATCH(patchReq({ deecaNotifiedAt: '2026-01-05' }), ctx)).status).toBe(200);
+  });
+
+  it('refuses to save dates that someone else changed after they were checked', async () => {
+    await PATCH(patchReq({ name: 'Updated' }), ctx);
+    expect(mockUpdateAnimal.mock.calls[0][3]).toBeUndefined();
+    mockUpdateAnimal.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('No record found', { code: 'P2025', clientVersion: 'test' })
+    );
+    const res = await PATCH(patchReq({ dateFound: '2026-01-02T00:00:00Z' }), ctx);
+    expect(res.status).toBe(409);
+    expect(mockUpdateAnimal.mock.calls[1][3]).toEqual({ dateFound: D, deecaNotifiedAt: null });
   });
 
   it('still saves a changed ID', async () => {

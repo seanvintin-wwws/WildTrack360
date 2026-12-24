@@ -42,6 +42,10 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
+    // Same rule as the animal's page: a carer records this only for their own animals.
+    if ('deecaNotifiedAt' in data && role === 'CARER_ALL' && animal.carerId !== userId) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
     if (data.deecaNotifiedAt) {
       const notifiedAt = parseRealDate(data.deecaNotifiedAt)
       if (!notifiedAt) return NextResponse.json({ error: 'Enter the date DEECA was notified.' }, { status: 422 })
@@ -96,7 +100,12 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
       }
     }
 
-    const updated = await updateAnimal(id, data, orgId)
+    // The two dates were checked against each other above, so only save if
+    // neither has been changed by someone else since.
+    const checkedDates = 'deecaNotifiedAt' in data || data.dateFound
+      ? { dateFound: animal.dateFound, deecaNotifiedAt: animal.deecaNotifiedAt }
+      : undefined
+    const updated = await updateAnimal(id, data, orgId, checkedDates)
     logAudit({ userId, orgId, action: 'UPDATE', entity: 'Animal', entityId: id, metadata: { fields: Object.keys(data) } })
     return { data: updated }
   } catch (e) {
@@ -104,6 +113,12 @@ export const PATCH = route(updateAnimalContract, async ({ params, body }) => {
       return NextResponse.json(
         { error: `Animal ID "${data.orgAnimalId}" is already in use by another animal in this organisation.` },
         { status: 422 }
+      )
+    }
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2025') {
+      return NextResponse.json(
+        { error: 'Someone else has just changed this animal. Refresh the page and try again.' },
+        { status: 409 }
       )
     }
     if (e instanceof Error && e.message === 'Carer is not a member of this organisation') {

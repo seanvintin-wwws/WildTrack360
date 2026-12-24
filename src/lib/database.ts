@@ -97,11 +97,17 @@ export async function createAnimal(animalData: any, client?: any): Promise<Anima
 	});
 }
 
-export async function updateAnimal(id: string, animalData: any, orgId?: string): Promise<Animal> {
+/** `onlyIf`: save only while these columns still hold these values, otherwise throw (P2025). */
+export async function updateAnimal(
+	id: string,
+	animalData: any,
+	orgId?: string,
+	onlyIf?: Pick<Animal, 'dateFound' | 'deecaNotifiedAt'>,
+): Promise<Animal> {
 	const safeFields = pickAnimalFields(animalData);
 	if (orgId) await ensureCarerProfile(prisma, safeFields.carerId, orgId);
 	return await prisma.animal.update({
-		where: { id },
+		where: { id, ...onlyIf },
 		data: safeFields as any,
 	});
 }

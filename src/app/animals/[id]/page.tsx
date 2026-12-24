@@ -104,7 +104,8 @@ export default async function AnimalDetailPage({ params }: { params: Promise<{ i
     canDraftPermanentCare = hasPermission(role, 'compliance:draft_permanent_care');
     canSubmitPermanentCare = hasPermission(role, 'compliance:submit_permanent_care');
     canApprovePermanentCare = hasPermission(role, 'compliance:approve_permanent_care');
-    canManageTransfers = hasPermission(role, 'compliance:manage_transfers');
+    canManageTransfers = hasPermission(role, 'compliance:manage_transfers')
+      && await canAccessAnimal(userId, organizationId, animal);
     canManagePostRelease = hasPermission(role, 'compliance:manage_post_release')
       || (hasPermission(role, 'animal:edit_own') && animal.carerId === userId);
     canViewFullTimeline = role === 'ADMIN' || role === 'COORDINATOR_ALL';

@@ -94,7 +94,8 @@ export function TransfersTab({
     // In Victoria a new carer is set with Change Carer, so this tab is only for
     // animals leaving the shelter.
     transferType: isVIC ? "INTER_ORGANISATION" : "INTERNAL_CARER",
-    vicFateCode: isVIC ? "90" : "",
+    // Left blank so the person recording the transfer has to choose.
+    vicFateCode: "",
     reasonForTransfer: "",
     receivingEntity: "",
     receivingEntityType: "",
@@ -284,7 +285,7 @@ export function TransfersTab({
                 <div>
                   <Label>Transferred To *</Label>
                   <Select value={form.vicFateCode} onValueChange={(v) => setForm((p) => ({ ...p, vicFateCode: v }))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder="Choose one" /></SelectTrigger>
                     <SelectContent>
                       {VIC_TRANSFER_FATES.map((f) => (
                         <SelectItem key={f.code} value={f.code}>{f.code} - {f.label}</SelectItem>
@@ -436,7 +437,7 @@ export function TransfersTab({
             <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
             <Button
               onClick={handleCreate}
-              disabled={isSubmitting || !form.reasonForTransfer || !form.receivingEntity || !form.transferAuthorizedBy || (requiresReceivingAuthority && !form.receivingLicense) || (isVIC && (!form.receivingSuburb.trim() || !form.receivingPostcode.trim()))}
+              disabled={isSubmitting || !form.reasonForTransfer || !form.receivingEntity || !form.transferAuthorizedBy || (requiresReceivingAuthority && !form.receivingLicense) || (isVIC && (!form.vicFateCode || !form.receivingSuburb.trim() || !form.receivingPostcode.trim()))}
             >
               {isSubmitting ? "Saving..." : "Record Transfer"}
             </Button>

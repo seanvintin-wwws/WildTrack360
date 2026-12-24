@@ -1522,7 +1522,8 @@ export function AddAnimalDialog({
                         <Calendar
                           mode="single"
                           selected={field.value ?? undefined}
-                          onSelect={field.onChange}
+                          // Clicking the chosen day again would blank it; keep it instead.
+                          onSelect={(date) => date && field.onChange(date)}
                           disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                           initialFocus
                         />

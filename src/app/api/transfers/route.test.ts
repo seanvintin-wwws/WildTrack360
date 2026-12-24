@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-const { mockAuth, mockPrisma, mockLogAudit, mockGetUserRole, mockHasPermission, mockJurisdiction } = vi.hoisted(() => ({
+const { mockAuth, mockPrisma, mockLogAudit, mockGetUserRole, mockHasPermission, mockCanAccess, mockJurisdiction } = vi.hoisted(() => ({
   mockAuth: vi.fn(),
   mockPrisma: {
     animalTransfer: { findMany: vi.fn(), create: vi.fn() },
@@ -12,13 +12,14 @@ const { mockAuth, mockPrisma, mockLogAudit, mockGetUserRole, mockHasPermission, 
   mockLogAudit: vi.fn(),
   mockGetUserRole: vi.fn(),
   mockHasPermission: vi.fn(),
+  mockCanAccess: vi.fn(),
   mockJurisdiction: vi.fn(),
 }));
 
 vi.mock('@/lib/clerk-server', () => ({ auth: mockAuth }));
 vi.mock('@/lib/prisma', () => ({ prisma: mockPrisma }));
 vi.mock('@/lib/audit', () => ({ logAudit: mockLogAudit }));
-vi.mock('@/lib/rbac', () => ({ getUserRole: mockGetUserRole, hasPermission: mockHasPermission }));
+vi.mock('@/lib/rbac', () => ({ getUserRole: mockGetUserRole, hasPermission: mockHasPermission, canAccessAnimal: mockCanAccess }));
 vi.mock('@/lib/compliance-guardrails', () => ({ validateTransferRecord: () => ({ allowed: true }) }));
 vi.mock('@/lib/server-config', () => ({ getServerJurisdiction: mockJurisdiction }));
 vi.mock('@/lib/transfer-effects', async (original) => ({
@@ -99,6 +100,7 @@ describe('POST /api/transfers', () => {
     mockAuth.mockResolvedValue({ userId: 'user-1', orgId: 'org-1' });
     mockGetUserRole.mockResolvedValue('admin');
     mockHasPermission.mockReturnValue(true);
+    mockCanAccess.mockResolvedValue(true);
     mockJurisdiction.mockResolvedValue('NSW');
     mockPrisma.animal.findFirst.mockResolvedValue(baseAnimal);
     mockPrisma.$transaction.mockResolvedValue([baseTransfer, baseAnimal]);
@@ -122,6 +124,16 @@ describe('POST /api/transfers', () => {
     const body = await res.json();
     expect(body.transfer.id).toBe('transfer-1');
     expect(body.updatedAnimal.id).toBe('animal-1');
+  });
+
+  it('refuses a coordinator who cannot edit the animal', async () => {
+    mockCanAccess.mockResolvedValue(false);
+    const res = await POST(postReq({
+      animalId: 'animal-1', transferDate: '2026-01-01', reasonForTransfer: 'Vet care',
+      receivingEntity: 'Vet Clinic', transferType: 'VET_TRANSFER',
+    }));
+    expect(res.status).toBe(403);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('needs the DEECA details for a Victorian shelter, and only there', async () => {
