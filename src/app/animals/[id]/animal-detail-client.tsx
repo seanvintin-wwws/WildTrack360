@@ -551,7 +551,7 @@ export default function AnimalDetailClient({
                         
                         {(animal.releaseAddress || animal.releaseSuburb || animal.releasePostcode) && (
                           <div>
-                            <h4 className="font-medium text-muted-foreground mb-1">Release Address:</h4>
+                            <h4 className="font-medium text-muted-foreground mb-1">{animal.status === AnimalStatus.TRANSFERRED ? 'Transferred To:' : 'Release Address:'}</h4>
                             <div className="ml-4 space-y-1">
                               {animal.releaseAddress && <div>{animal.releaseAddress}</div>}
                               {(animal.releaseSuburb || animal.releasePostcode) && (
@@ -645,7 +645,7 @@ export default function AnimalDetailClient({
                       <History className="h-3.5 w-3.5" /> Full Timeline
                     </TabsTrigger>
                   )}
-                  {jurisdiction === 'NSW' && (
+                  {(jurisdiction === 'NSW' || jurisdiction === 'VIC') && (
                     <TabsTrigger value="transfers" className="flex items-center gap-1">
                       <ArrowRightLeft className="h-3.5 w-3.5" /> Transfers
                       {transferCount > 0 && (
@@ -811,12 +811,13 @@ export default function AnimalDetailClient({
                   </TabsContent>
                 )}
 
-                {jurisdiction === 'NSW' && (
+                {(jurisdiction === 'NSW' || jurisdiction === 'VIC') && (
                   <TabsContent value="transfers" className="mt-4">
                     <TransfersTab
                       animalId={animal.id}
                       animalName={animal.name}
                       animalStatus={animal.status}
+                      jurisdiction={jurisdiction}
                       initialTransfers={initialTransfers}
                       canManageTransfers={canManageTransfers}
                       onAnimalStatusChange={(updatedAnimal) => {

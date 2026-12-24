@@ -1417,6 +1417,13 @@
               "null"
             ]
           },
+          "vicFateCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Victoria only: DEECA fate code for the transfer (90 to 93)"
+          },
           "documents": {}
         },
         "required": [

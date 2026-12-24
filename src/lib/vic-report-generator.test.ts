@@ -77,6 +77,34 @@ describe('VIC species codes', () => {
   });
 });
 
+describe('species DEECA lists under another name', () => {
+  it('gives them the code and wording on the DEECA sheet', async () => {
+    const wanted: [string, string, string][] = [
+      ['Bare-nosed Wombat', '1165', 'Common Wombat'],
+      ['Common wombat', '1165', 'Common Wombat'],
+      ['Superb fairywren', '529', 'Superb Fairy-wren'],
+      ['Eastern bluetongue', '2580', 'Common Blue-tongued Lizard'],
+      ['Lace Monitor', '2283', 'Lace Goanna'],
+      ['Eastern Barn Owl', '249', 'Barn Owl'],
+      ['Fox', '1532', 'Red Fox'],
+      ['Painted buttonquail', '14', 'Painted Button-quail'],
+    ];
+    const wb = await new VicReportGenerator({
+      reportingPeriod: { startDate: new Date('2026-01-01'), endDate: new Date('2026-12-31') },
+      organization: {},
+      records: VicReportGenerator.rowsFromAnimals(
+        wanted.map(([species], i) => animal({ species, orgAnimalId: String(i + 1) }))
+      ),
+    }).generateReport();
+    const ws = wb.getWorksheet('Record sheet')!;
+    wanted.forEach(([name, code, label], i) => {
+      expect(lookupVicSpeciesCode(name), name).toBe(code);
+      expect(ws.getCell(10 + i, 2).value, name).toBe(label);
+      expect(String((ws.getCell(10 + i, 3).value as ExcelJS.CellFormulaValue).result), name).toBe(code);
+    });
+  });
+});
+
 describe('VIC picklists', () => {
   it('uses different age code sets per animal group', () => {
     expect(getVicAgeCodesForGroup('bird').map((c) => c.code)).toEqual(['C', 'J', 'M']);

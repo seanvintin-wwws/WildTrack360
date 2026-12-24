@@ -65,6 +65,7 @@ const TransferCreateSchema = z
     receivingPostcode: z.string().nullable().optional(),
     transferAuthorizedBy: z.string().nullable().optional(),
     transferNotes: z.string().nullable().optional(),
+    vicFateCode: z.string().nullable().optional().describe('Victoria only: DEECA fate code for the transfer (90 to 93)'),
     documents: z.unknown().optional(),
   })
   .passthrough()

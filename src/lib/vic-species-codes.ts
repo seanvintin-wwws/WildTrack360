@@ -376,6 +376,92 @@ function nameKeyVariants(name: string): string[] {
   return swapped ? [trimmed, swapped.toLowerCase()] : [trimmed];
 }
 
+/**
+ * Names in the app's species list that DEECA's record sheet lists under
+ * another common name, e.g. "Bare-nosed Wombat" is DEECA's "Common Wombat".
+ * Without these the Species Code column is left blank.
+ */
+const DEECA_CODE_BY_OTHER_NAME: Record<string, string> = {
+  // Same scientific name in the app's species list and on DEECA's
+  // 'Lookup tables' sheet.
+  'Bare-nosed Wombat': '1165',
+  'Tasmanian pademelon': '1235',
+  'Southern Greater Glider': '1133',
+  'Unidentified Dunnart': '1800',
+  'Introduced Rat': '1818',
+  'Introduced Mouse': '1412',
+  'Rabbit': '1510',
+  'Cat': '1536',
+  'Cattle': '1518',
+  'Horse': '1512',
+  'Pig': '1514',
+  'Sheep': '1522',
+  'Budgerygah': '310',
+  'Port Lincoln parrot': '294',
+  'Eastern Ground Parrot': '311',
+  'South-eastern Glossy Black-Cockatoo': '265',
+  'Black-faced cuckooshrike': '424',
+  'Superb fairywren': '529',
+  'Variegated fairywren': '536',
+  'White-winged fairywren': '535',
+  'Magpielark': '415',
+  'Little buttonquail': '18',
+  'Red-chested buttonquail': '19',
+  'Bush stonecurlew': '174',
+  'Eurasian Blackbird': '991',
+  'Eastern Shrike-tit': '416',
+  "Horsfield's Bushlark": '648',
+  'Southern bell frog': '3207',
+  'Smooth frog': '3029',
+  'Jacky lizard': '2194',
+  'Western tree dtella': '2092',
+  'Eastern hooded scaly-foot': '2176',
+  'Patternless delma': '2160',
+  'Pink-tailed Legless Lizard': '2144',
+  'Adelaide snake-eye': '2525',
+  'Common snake-eye': '2526',
+  'Mallee snake-eye': '2529',
+  'Dwarf skink': '2519',
+  'Eastern desert ctenotus': '2374',
+  'Eastern tree skink': '2429',
+  'Four-toed earless skink': '2446',
+  'Three-toed earless skink': '2441',
+  'Mainland she-oak skink': '2988',
+  'Spotted slider': '2499',
+  'Blotched bluetongue': '2578',
+  'Western bluetongue': '2579',
+  'Eastern bluetongue': '2580',
+  'Eastern Blue-Tongue': '2580',
+  'Sleepy lizard': '2583',
+  'Shingle-back': '2583',
+  'Lace Monitor': '2283',
+  "Rosenberg's Monitor": '2287',
+  'Broadshelled tortoise': '2016',
+  'Eastern long-necked tortoise': '2017',
+  'Eastern Snake-Necked Turtle': '2017',
+  'Macquarie Turtle': '2034',
+
+  // DEECA's sheet uses an older or slightly different scientific name for the
+  // same animal. DEECA's common name is alongside.
+  'Fox': '1532', // Red Fox
+  'Goat': '1521', // Goat (feral)
+  'Eastern Koel': '347', // Common Koel
+  'Eastern Barn Owl': '249', // Barn Owl
+  'Eastern Grass Owl': '252', // Grass Owl
+  'Australasian Darter': '101', // Darter
+  'Australasian Figbird': '432', // Figbird
+  'Australian Reed-Warbler': '524', // Clamorous Reed Warbler
+  'Eastern Great Egret': '187', // Great Egret
+  'Spur-winged plover': '133', // Masked Lapwing
+  'White-headed (black-winged) stilt': '146', // Black-winged Stilt
+  'Black-tailed nativehen': '55', // Black-tailed Native-hen
+  'Painted buttonquail': '14', // Painted Button-quail
+  'Red-backed buttonquail': '13', // Red-backed Button-quail
+  'Common barking gecko': '2138', // Thick-tailed Gecko
+  'Bull skink': '2420', // Heath Skink
+  "Gould's goanna": '2271', // Sand Goanna
+};
+
 const codeByName = new Map<string, string>();
 for (const entry of VIC_SPECIES_CODES) {
   for (const key of nameKeyVariants(entry.commonName)) {
@@ -385,6 +471,11 @@ for (const entry of VIC_SPECIES_CODES) {
       codeByName.set(key, entry.code);
     }
   }
+}
+
+for (const [name, code] of Object.entries(DEECA_CODE_BY_OTHER_NAME)) {
+  const key = name.toLowerCase();
+  if (!codeByName.has(key)) codeByName.set(key, code);
 }
 
 /**

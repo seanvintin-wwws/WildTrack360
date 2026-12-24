@@ -181,6 +181,8 @@ const addAnimalSchema = z.object({
   age: z.string().optional(),
   dateOfBirth: z.date().optional().nullable(),
   dateFound: z.date({ error: (issue) => issue.input === undefined ? "Date found is required" : undefined }),
+  /** Only shown for a deceased animal. Saved as its outcome date. */
+  dateOfDeath: z.date().optional().nullable(),
   carer: z.string().optional(),
   status: z.enum(["ADMITTED","IN_CARE","READY_FOR_RELEASE","RELEASED","DECEASED","TRANSFERRED","PERMANENT_CARE"], {
     error: (issue) => issue.input === undefined ? "Status is required" : undefined
@@ -241,6 +243,9 @@ const addAnimalSchema = z.object({
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['intakeMeasuredOn'], message: 'This is before the day the animal was found' });
     }
   }
+  if (data.status === 'DECEASED' && data.dateOfDeath && sydneyDate(data.dateOfDeath) < sydneyDate(data.dateFound)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['dateOfDeath'], message: 'This is before the day the animal was found' });
+  }
   if (data.species === SPECIES_NOT_LISTED) {
     const name = (data.speciesNotListedFullName ?? '').trim();
     if (name.length < 2) {
@@ -264,6 +269,10 @@ const addAnimalSchema = z.object({
 })
 
 type AddAnimalFormValues = z.infer<typeof addAnimalSchema>
+
+function savedDateOfDeath(animal: Pick<Animal, 'status' | 'outcomeDate'>): Date | undefined {
+  return animal.status === 'DECEASED' && animal.outcomeDate ? new Date(animal.outcomeDate) : undefined
+}
 
 /** Optional weight and forearms on arrival. Nothing here is ever required. */
 function IntakeMeasurementFields({
@@ -469,6 +478,7 @@ export function AddAnimalDialog({
       carer: animalToEdit.carerId || '',
       status: animalToEdit.status,
       dateFound: new Date(animalToEdit.dateFound),
+      dateOfDeath: savedDateOfDeath(animalToEdit),
       rescueLocation: animalToEdit.rescueLocation || '',
       rescueCoordinates: (animalToEdit.rescueCoordinates as { lat: number; lng: number } | null) ?? undefined,
       rescueAddress: animalToEdit.rescueAddress || '',
@@ -504,6 +514,7 @@ export function AddAnimalDialog({
       carer: "",
       status: "IN_CARE",
       dateFound: new Date(),
+      dateOfDeath: undefined,
       rescueLocation: "",
       rescueCoordinates: undefined,
       rescueAddress: "",
@@ -575,6 +586,7 @@ export function AddAnimalDialog({
             carer: carerValue,
             status: animalToEdit.status,
             dateFound: new Date(animalToEdit.dateFound),
+            dateOfDeath: savedDateOfDeath(animalToEdit),
             rescueLocation: animalToEdit.rescueLocation || '',
             rescueCoordinates: (animalToEdit.rescueCoordinates as { lat: number; lng: number } | null) ?? undefined,
             rescueAddress: animalToEdit.rescueAddress || '',
@@ -620,6 +632,7 @@ export function AddAnimalDialog({
             carer: "",
             status: "IN_CARE",
             dateFound: new Date(),
+            dateOfDeath: undefined,
             rescueLocation: "",
             rescueCoordinates: undefined,
             rescueAddress: "",
@@ -757,6 +770,12 @@ export function AddAnimalDialog({
   }
 
   async function onSubmit(data: AddAnimalFormValues): Promise<boolean> {
+    // Ask for the date when an animal is being marked deceased. Older records
+    // saved without one can still be edited.
+    if (data.status === 'DECEASED' && !data.dateOfDeath && animalToEdit?.status !== 'DECEASED') {
+      form.setError('dateOfDeath', { message: 'Date of death is required' }, { shouldFocus: true })
+      return false
+    }
     setIsLoading(true)
 
     // Upload photo first if a new file was selected
@@ -789,7 +808,7 @@ export function AddAnimalDialog({
       status: data.status,
       dateFound: data.dateFound,
       dateReleased: isReleased ? new Date() : null,
-      outcomeDate: isReleased ? new Date() : null,
+      outcomeDate: isReleased ? new Date() : data.status === 'DECEASED' ? data.dateOfDeath ?? null : null,
       outcome: isReleased ? 'Successfully released' : null,
       photo: photoKey,
       notes: composeNotesForSpecies({
@@ -941,7 +960,10 @@ export function AddAnimalDialog({
   ];
   const statusOptions = jurisdiction === 'NSW'
     ? allStatusOptions
-    : allStatusOptions.filter(s => s.value !== 'TRANSFERRED' && s.value !== 'PERMANENT_CARE');
+    : allStatusOptions.filter(s =>
+        // Transfers are recorded on the Transfers tab. Still show the status of
+        // an animal that already has it.
+        s.value === animalToEdit?.status || (s.value !== 'TRANSFERRED' && s.value !== 'PERMANENT_CARE'));
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -1446,7 +1468,14 @@ export function AddAnimalDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Status</FormLabel>
-                   <Select onValueChange={field.onChange} value={field.value}>
+                   <Select
+                    onValueChange={(value) => {
+                      field.onChange(value)
+                      // Back in care, so an old fate would be wrong on the record sheet.
+                      if (value === 'IN_CARE' || value === 'READY_FOR_RELEASE') form.setValue('vicFateCode', '')
+                    }}
+                    value={field.value}
+                  >
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select a status" />
@@ -1464,7 +1493,44 @@ export function AddAnimalDialog({
                 </FormItem>
               )}
             />
-            
+            {form.watch('status') === 'DECEASED' && (
+              <FormField
+                control={form.control}
+                name="dateOfDeath"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Date of death</FormLabel>
+                    <Popover modal>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant={"outline"}
+                            className={cn(
+                              "w-full pl-3 text-left font-normal",
+                              !field.value && "text-muted-foreground"
+                            )}
+                          >
+                            {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={field.value ?? undefined}
+                          onSelect={field.onChange}
+                          disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
             {/* NSW-specific fields */}
             {isNSW && (
               <>

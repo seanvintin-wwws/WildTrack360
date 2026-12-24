@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { validateTransferRecord } from '@/lib/compliance-guardrails'
-import { animalUpdateForTransfer, newAnimalStatusForTransfer, type TransferType } from '@/lib/transfer-effects'
+import { animalUpdateForTransfer, newAnimalStatusForTransfer, vicTransferProblem, type TransferType } from '@/lib/transfer-effects'
 import { route } from '@/lib/openapi/route'
 import { listTransfersContract, createTransferContract } from './openapi'
 
@@ -70,6 +70,15 @@ export const POST = route(createTransferContract, async ({ body }) => {
   })
   if (!validation.allowed) return NextResponse.json({ error: validation.reason }, { status: 422 })
 
+  const vicFateCode = body.vicFateCode?.trim()
+  const vic = vicFateCode
+    ? { fateCode: vicFateCode, suburb: body.receivingSuburb?.trim() ?? '', postcode: body.receivingPostcode?.trim() ?? '' }
+    : null
+  if (vic) {
+    const problem = vicTransferProblem({ transferType, transferDate: parsedTransferDate, dateFound: animal.dateFound, vic })
+    if (problem) return NextResponse.json({ error: problem }, { status: 422 })
+  }
+
   const toCarerIdTrimmed =
     typeof body.toCarerId === 'string' && body.toCarerId.trim().length > 0
       ? body.toCarerId.trim()
@@ -96,6 +105,7 @@ export const POST = route(createTransferContract, async ({ body }) => {
     toCarerId: toCarerIdTrimmed,
     transferDate: parsedTransferDate,
     reasonForTransfer: body.reasonForTransfer,
+    vic,
   })
 
   try {

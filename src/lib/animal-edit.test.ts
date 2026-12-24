@@ -69,6 +69,17 @@ describe('keepUnseenFields', () => {
     expect(body).not.toHaveProperty('outcomeDate');
   });
 
+  it('sends a corrected date of death', () => {
+    const died = new Date('2026-12-20T13:00:00Z');
+    const result = keepUnseenFields(
+      { ...sent, status: 'DECEASED', outcomeDate: died },
+      { ...saved, status: 'DECEASED' },
+      { carer: 'user_1' }
+    );
+    expect(result.outcomeDate).toBe(died);
+    expect(result).not.toHaveProperty('outcome');
+  });
+
   it('still sends release details when the animal is being released now', () => {
     const released = new Date('2026-12-17T07:00:00Z');
     const result = keepUnseenFields(
