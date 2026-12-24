@@ -2,6 +2,12 @@ import { withSentryConfig } from '@sentry/nextjs';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Compile in a separate process, so its memory is freed before the type
+    // check. Next turns this off when a plugin (Sentry) customises webpack, and
+    // the Vercel build then ran out of memory.
+    webpackBuildWorker: true,
+  },
   // Read from disk at run time, so it has to be shipped with the function.
   outputFileTracingIncludes: {
     '/api/compliance/vic-record-sheet': ['./src/lib/templates/deeca-record-sheet-template.xlsx'],
