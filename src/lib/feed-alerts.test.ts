@@ -5,7 +5,9 @@ import {
   PINSON_FEED_CHART,
   ageForForearm,
   ageWords,
+  assessFeed,
   buildFeedAlert,
+  chartDayForWeight,
   feedPlanForAge,
   resolveAge,
   sydneyDate,
@@ -284,6 +286,113 @@ describe('salted water note (Flying-fox Manual v4 s3.029: never under 11 weeks)'
     expect(build([...pups, pup('New', ['2027-01-09', 90])], '2027-01-10').saltedWater).toBe(false);
     expect(build([...pups, pup('Unknown')], '2027-01-10').saltedWater).toBe(false);
     expect(build([], '2027-01-10').saltedWater).toBe(false);
+  });
+});
+
+describe('latest weight decides new-arrival milk and weaning (26 Dec 2026)', () => {
+  // Made-up pups. [date, forearm, weight]. Day 1 on the chart = 57.5 mm.
+  type M = [string, number | null, number | null];
+  const pup = (name: string, ...m: M[]) => ({
+    name,
+    orgAnimalId: null,
+    dateOfBirth: null,
+    measurements: m.map(([d, armLengthMm, weightGrams]) => ({ date: new Date(`${d}T12:00:00+11:00`), armLengthMm, weightGrams })),
+  });
+  const TODAY = '2026-12-26';
+  const at = (iso: string) => new Date(`${iso}T06:05:00+11:00`);
+  // 57.5 mm on 6 Oct = day 1, so day 82 on 26 Dec. 9 Oct -> 79, 15 Oct -> 73, 25 Oct -> 63.
+  const assess = (p: ReturnType<typeof pup>, d = TODAY) => assessFeed(p, d, 'goats-milk')!;
+
+  it('holds a stalled pup that the chart calls weaned', () => {
+    const x = assess(pup('Stalled', ['2026-10-06', 57.5, 70], ['2026-12-10', 116, 205], ['2026-12-23', 121, 203]));
+    expect(x.basis.ageDays).toBe(82);
+    expect(x.agePlan.weaned).toBe(true);
+    expect(x).toMatchObject({ status: 'hold', slowGain: true, weighDue: false });
+    expect(x.plan).toMatchObject({ weaned: false, dailyMl: 54 }); // 202 g row, day 52
+    expect(x.weight).toMatchObject({ grams: 203, chartGrams: 307, gainPerDay: -0.2 });
+  });
+
+  it('lets a pup that is gaining well wean on the chart', () => {
+    const p = pup('Thriving', ['2026-10-06', 57.5, 70], ['2026-12-10', 118, 215], ['2026-12-23', 124, 270]);
+    expect(assess(p)).toMatchObject({ status: 'chart', slowGain: false });
+    expect(assess(p).plan.weaned).toBe(true);
+    // A late weigh-in is flagged, but doesn't put a weaned pup back on milk.
+    expect(assess(p, '2027-01-05')).toMatchObject({ status: 'chart', weighDue: true });
+  });
+
+  it('will not cut milk mid-weaning on an old weight, no weight, or a single weight', () => {
+    const old = pup('Old', ['2026-10-15', 57.5, 70], ['2026-12-05', 110, 190], ['2026-12-15', 116, 230]);
+    expect(assess(old)).toMatchObject({ status: 'hold', weighDue: true, slowGain: false });
+    const none = assess(pup('None', ['2026-10-15', 57.5, null]));
+    expect(none).toMatchObject({ status: 'hold', weighDue: true, weight: null });
+    const once = assess(pup('Once', ['2026-12-23', 124, 220]));
+    expect(once).toMatchObject({ status: 'hold', newArrival: true });
+    expect(once.plan.dailyMl).toBe(56);
+  });
+
+  it('counts 2.6 g a day as enough, and 2.5 as too slow', () => {
+    const g = (w: number) => assess(pup('Edge', ['2026-10-15', 57.5, 70], ['2026-12-13', 118, 200], ['2026-12-23', 121, w]));
+    expect(g(226).status).toBe('chart');
+    expect(g(225).status).toBe('hold');
+  });
+
+  it('a hold never gives less than the chart amount for age', () => {
+    // 295 g is day 76 on the chart (15 mL); the pup is day 73 (30 mL).
+    const x = assess(pup('Heavy', ['2026-10-15', 57.5, 70], ['2026-12-13', 122, 290], ['2026-12-23', 125, 295]));
+    expect(x.status).toBe('hold');
+    expect(x.plan.dailyMl).toBe(30);
+  });
+
+  it('never cuts milk for a settled pup under 70 days because it is small', () => {
+    const x = assess(pup('Small', ['2026-10-25', 57.5, 60], ['2026-12-10', 105, 150], ['2026-12-23', 112, 180]));
+    expect(x.basis.ageDays).toBe(63);
+    expect(x.status).toBe('chart');
+    expect(x.plan.dailyMl).toBe(58);
+  });
+
+  it('feeds a light new arrival for weight, then for age from day 14 in care', () => {
+    const p = pup('New', ['2026-12-20', 77, 76]); // the Manual's own example, 3.027 p.423
+    const x = assess(p, '2026-12-20');
+    expect(x.basis.ageDays).toBe(17);
+    expect(x).toMatchObject({ status: 'arrival', newArrival: true });
+    expect(x.plan.dailyMl).toBe(26); // day 6 row
+    expect(x.agePlan.dailyMl).toBe(33);
+    expect(assessFeed(p, '2026-12-20', 'biolac')!.plan.dailyMl).toBe(19); // as printed in the Manual
+    expect(assess(p, '2027-01-02').status).toBe('arrival');
+    expect(assess(p, '2027-01-03').status).toBe('chart');
+  });
+
+  it('stops holding after 15 weeks', () => {
+    const p = pup('Older', ['2026-10-06', 57.5, 70], ['2027-01-08', 128, 260], ['2027-01-16', 128, 262]);
+    expect(assess(p, '2027-01-18')).toMatchObject({ status: 'hold' }); // day 105
+    expect(assess(p, '2027-01-19')).toMatchObject({ status: 'chart', slowGain: true }); // day 106
+  });
+
+  it('rounds weight down to a chart row, never up', () => {
+    expect(chartDayForWeight(194)).toBe(49);
+    expect(chartDayForWeight(195)).toBe(50);
+    expect(chartDayForWeight(50)).toBe(1);
+  });
+
+  it('says so in the subject, email and WhatsApp, without "weaned"', () => {
+    const stalled = pup('Stalled', ['2026-10-06', 57.5, 70], ['2026-12-10', 116, 205], ['2026-12-23', 121, 203]);
+    const a = buildFeedAlert([stalled], at('2026-12-23'), 'goats-milk'); // day 79: chart's "now weaned" note
+    expect(a.text).not.toMatch(/All orphans should now be weaned/);
+    const b = buildFeedAlert([stalled, pip], at(TODAY), 'goats-milk');
+    expect(b.subject).toMatch(/hold milk for Stalled/);
+    expect(b.text).toMatch(/day 82: HOLD, don't cut milk\. Chart milk for 203 g: 54 mL\/day/);
+    expect(b.text).toMatch(/Weight 203 g on 23\/12\/2026, 104 g under the chart \(307 g\)/);
+    expect(b.text).toMatch(/don't jump to that amount/);
+    expect(b.whatsappText).toMatch(/Hold: don't cut milk/);
+    expect(b.html).toMatch(/HOLD, don't cut milk/);
+  });
+
+  it('emails when a new weight changes the advice', () => {
+    const p = pup('Turns', ['2026-10-06', 57.5, 70], ['2026-12-10', 116, 205], ['2026-12-18', 121, 206]);
+    expect(buildFeedAlert([p], at('2026-12-24'), 'goats-milk').lines[0].changed).toBe(false);
+    const better = { ...p, measurements: [...p.measurements, { date: new Date('2026-12-25T12:00:00+11:00'), armLengthMm: null, weightGrams: 230 }] };
+    const a = buildFeedAlert([better], at(TODAY), 'goats-milk');
+    expect(a.lines[0]).toMatchObject({ changed: true, assessment: { status: 'chart' } });
   });
 });
 

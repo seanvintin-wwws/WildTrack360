@@ -26,6 +26,7 @@ export default async function MyAnimalsPage() {
       species: true,
       photo: true,
       dateOfBirth: true,
+      dateAdmitted: true,
       photos: { select: { url: true }, orderBy: { date: 'desc' }, take: 1 },
       growthMeasurements: {
         select: { date: true, weightGrams: true, armLengthMm: true },
