@@ -1,5 +1,5 @@
 import { FEED_ALERT_CONFIGS } from './feed-alerts-config';
-import { FEED_TIMES, FORMULA_LABEL, describe, feedPlanForAge, resolveAge, sydneyDate } from './feed-alerts';
+import { FEED_TIMES, FORMULA_LABEL, assessFeed, describeAssessment, statusNote, sydneyDate, weightNote } from './feed-alerts';
 
 export interface CurrentFeed {
   /** e.g. "52 mL/day, 4 feeds: 13 mL" */
@@ -7,7 +7,10 @@ export interface CurrentFeed {
   times: string | null;
   formula: string;
   ageDays: number;
+  /** Weaned and doing well. False while a pup is held on milk. */
   weaned: boolean;
+  /** Why it isn't simply the chart for the pup's age, and its latest weight. */
+  note: string;
 }
 
 /**
@@ -21,21 +24,22 @@ export function currentFeed(
     name: string;
     orgAnimalId: string | null;
     dateOfBirth: Date | null;
-    measurements: { date: Date; armLengthMm: number | null }[];
+    dateAdmitted?: Date | null;
+    measurements: { date: Date; armLengthMm: number | null; weightGrams?: number | null }[];
   },
   orgId: string,
   now: Date
 ): CurrentFeed | null {
   const config = FEED_ALERT_CONFIGS.find((c) => c.clerkOrganizationId === orgId);
   if (!config || !config.species.includes(animal.species.toLowerCase())) return null;
-  const basis = resolveAge(animal, sydneyDate(now));
-  if (!basis || basis.outsideChart) return null;
-  const plan = feedPlanForAge(basis.ageDays, config.formula);
+  const x = assessFeed(animal, sydneyDate(now), config.formula);
+  if (!x || x.basis.outsideChart) return null;
   return {
-    plan: describe(plan),
-    times: plan.weaned ? null : (FEED_TIMES[plan.feedsPerDay] ?? null),
+    plan: describeAssessment(x),
+    times: x.plan.weaned ? null : (FEED_TIMES[x.plan.feedsPerDay] ?? null),
     formula: FORMULA_LABEL[config.formula],
-    ageDays: basis.ageDays,
-    weaned: plan.weaned,
+    ageDays: x.basis.ageDays,
+    weaned: x.plan.weaned && x.status !== 'hold',
+    note: [statusNote(x), weightNote(x)].filter(Boolean).join(' '),
   };
 }

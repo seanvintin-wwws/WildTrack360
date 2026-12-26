@@ -19,6 +19,11 @@
  * forearm, plus the days since that measurement. Pinson's forearm column is
  * identical on both charts. A pup with no forearm recorded falls back to its
  * date of birth, and the email says so.
+ *
+ * WEIGHT (see assessFeed below)
+ * Age is never re-worked from a later forearm (Manual v4 s3.009 p.308), but the
+ * latest weight decides how much milk a new arrival starts on and whether an
+ * older pup is ready to have milk cut.
  */
 
 import { nailColour } from './nail-colours';
@@ -315,8 +320,10 @@ export interface AlertAnimal {
   /** 'Male' / 'Female' (anything else is ignored). */
   sex?: string | null;
   dateOfBirth: Date | null;
-  /** Growth measurements, any order. Only forearm is used here. */
-  measurements?: { date: Date; armLengthMm: number | null }[];
+  /** Start of care. Without it, the first measurement is used. */
+  dateAdmitted?: Date | null;
+  /** Growth measurements, any order. */
+  measurements?: { date: Date; armLengthMm: number | null; weightGrams?: number | null }[];
 }
 
 export interface AgeBasis {
@@ -404,12 +411,208 @@ function saltedWaterStartsToday(animals: AlertAnimal[], today: string): boolean 
   return !saltedWaterOk(before, yesterday);
 }
 
+// ---------------------------------------------------------------------------
+// Latest weight: what to feed today
+// ---------------------------------------------------------------------------
+
+/** New arrivals are fed for weight, and for age by the end of their second week (Manual v4 s3.027 p.423). */
+export const NEW_ARRIVAL_DAYS = 14;
+/** Weaning starts (Manual v4 s3.041 p.515). */
+export const WEANING_FROM_DAY = 70;
+/** Manual v4 minimum gain, grams a day: 7-10 weeks (s3.040 p.507) and 10-12 weeks (s3.041 p.514). */
+export const MIN_GAIN_G_PER_DAY = 2.6;
+const MIN_GAIN_FROM_DAY = 49;
+/** Pinson has fed milk to underweight pups up to 15 weeks (Manual v4 s3.041 p.516). No hold after that. */
+export const HOLD_UNTIL_DAY = 105;
+/** Pups are weighed weekly (Manual v4 s3.041 p.516), so an older weight is out of date. */
+export const WEIGHT_STALE_AFTER_DAYS = 7;
+/** Gain is measured across about a week, so one full belly or one poo doesn't decide it. */
+const GAIN_MIN_SPAN_DAYS = 6;
+
+export interface WeightCheck {
+  grams: number;
+  date: string;
+  daysOld: number;
+  /** Chart weight for the pup's age on the day it was weighed. */
+  chartGrams: number | null;
+  /** Grams a day since `gainSince`, to 1 decimal. Null without an earlier weight at least 6 days before. */
+  gainPerDay: number | null;
+  gainSince: string | null;
+  stale: boolean;
+}
+
+/** Latest weight, its gap to the chart, and the gain leading up to it. */
+export function checkWeight(a: AlertAnimal, today: string, ageToday: number): WeightCheck | null {
+  const w = (a.measurements ?? [])
+    .filter((m) => m.weightGrams != null && m.weightGrams > 0)
+    .sort((x, y) => new Date(x.date).getTime() - new Date(y.date).getTime())
+    .map((m) => ({ grams: m.weightGrams as number, date: sydneyDate(new Date(m.date)) }));
+  const latest = w[w.length - 1];
+  if (!latest) return null;
+  const daysOld = daysBetweenDates(latest.date, today);
+  const earlier = [...w].reverse().find((x) => daysBetweenDates(x.date, latest.date) >= GAIN_MIN_SPAN_DAYS);
+  return {
+    grams: latest.grams,
+    date: latest.date,
+    daysOld,
+    chartGrams: PINSON_GHFF_CHART.find((r) => r[0] === ageToday - daysOld)?.[2] ?? null,
+    gainPerDay: earlier
+      ? Math.round(((latest.grams - earlier.grams) / daysBetweenDates(earlier.date, latest.date)) * 10) / 10 + 0
+      : null,
+    gainSince: earlier?.date ?? null,
+    stale: daysOld > WEIGHT_STALE_AFTER_DAYS,
+  };
+}
+
+/** Last chart day whose weight the pup has reached (never rounds up, so never overstates the milk). */
+export function chartDayForWeight(grams: number): number {
+  let day = PINSON_GHFF_CHART[0][0];
+  for (const [d, , g] of PINSON_GHFF_CHART) if (g <= grams) day = d;
+  return day;
+}
+
+/**
+ * chart:   follow the chart for age.
+ * arrival: new in care and light, so start on milk for weight and work up.
+ * hold:    old enough to wean, but not gaining well enough to cut milk.
+ */
+export type FeedStatus = 'chart' | 'arrival' | 'hold';
+
+export interface FeedAssessment {
+  basis: AgeBasis;
+  status: FeedStatus;
+  /** What to feed today. */
+  plan: FeedPlanForAge;
+  /** What the chart alone says for this age. */
+  agePlan: FeedPlanForAge;
+  weight: WeightCheck | null;
+  newArrival: boolean;
+  /** Gaining under the Manual's minimum (from 7 weeks). */
+  slowGain: boolean;
+  /** No weight, or it is more than a week old. */
+  weighDue: boolean;
+}
+
+/**
+ * Today's feed for one pup, from its age and its latest weight.
+ *
+ * 1. New arrivals under 70 days are fed for weight, working up to age.
+ * 2. Settled pups under 70 days are fed for age whatever they weigh. Cutting
+ *    milk because a pup is small starves it further (Manual v4 s3.009 p.308).
+ * 3. From day 70 milk is only cut if a recent weight shows the pup gaining at
+ *    least the Manual's minimum. The hold itself is the shelter's rule (Sean
+ *    Vintin, 26 Dec 2026): the Manual gives the growth figure, not a cut-off.
+ */
+export function assessFeed(a: AlertAnimal, today: string, formula: AlertFormula): FeedAssessment | null {
+  const basis = resolveAge(a, today);
+  if (!basis) return null;
+  const age = basis.ageDays;
+  const agePlan = feedPlanForAge(age, formula);
+  const weight = checkWeight(a, today, age);
+
+  const inCareFrom = a.dateAdmitted
+    ? sydneyDate(new Date(a.dateAdmitted))
+    : (a.measurements ?? []).map((m) => sydneyDate(new Date(m.date))).sort()[0];
+  const newArrival = !!inCareFrom && daysBetweenDates(inCareFrom, today) < NEW_ARRIVAL_DAYS;
+
+  const gain = weight?.gainPerDay ?? null;
+  const slowGain = age >= MIN_GAIN_FROM_DAY && gain != null && gain < MIN_GAIN_G_PER_DAY;
+  const weighDue = !weight || weight.stale;
+
+  let status: FeedStatus = 'chart';
+  let plan = agePlan;
+  // Milk for weight is read off the milk-only part of the chart up to weaning weight.
+  const weightPlan = weight ? feedPlanForAge(chartDayForWeight(weight.grams), formula) : null;
+
+  if (age >= WEANING_FROM_DAY && age <= HOLD_UNTIL_DAY) {
+    const gainingWell = gain != null && gain >= MIN_GAIN_G_PER_DAY;
+    // A pup already weaned and gaining well isn't put back on milk just because its weigh-in is late.
+    const ready = gainingWell && (!weight!.stale || agePlan.weaned);
+    if (!ready) {
+      status = 'hold';
+      // Never less than the chart's own amount for the pup's age.
+      if (weightPlan && weightPlan.dailyMl > agePlan.dailyMl) plan = weightPlan;
+    }
+  } else if (age < WEANING_FROM_DAY && newArrival && weightPlan && !weightPlan.weaned && weightPlan.dailyMl < agePlan.dailyMl) {
+    status = 'arrival';
+    plan = weightPlan;
+  }
+  return { basis, status, plan, agePlan, weight, newArrival, slowGain, weighDue };
+}
+
+/** Anything a carer would do differently: used to decide whether to send the email. */
+function assessmentsDiffer(a: FeedAssessment, b: FeedAssessment | null): boolean {
+  return (
+    !b ||
+    a.status !== b.status ||
+    plansDiffer(a.plan, b.plan) ||
+    a.slowGain !== b.slowGain ||
+    a.weighDue !== b.weighDue
+  );
+}
+
+/** Yesterday's morning, as yesterday's email saw it: without anything measured since. */
+function asOfYesterday(a: AlertAnimal, now: Date): AlertAnimal {
+  const cutoff = now.getTime() - 86400000;
+  return { ...a, measurements: (a.measurements ?? []).filter((m) => new Date(m.date).getTime() <= cutoff) };
+}
+
+const gramsPerDay = (g: number) => `${g} g a day`;
+
+/** e.g. "Weight 210 g on 23/12/2026, 97 g under the chart. Gain since 9/12/2026: 1.4 g a day (aim for 2.6 or more)." */
+export function weightNote(x: FeedAssessment): string {
+  const w = x.weight;
+  if (!w) return 'No weight recorded: weigh first.';
+  const gap = w.chartGrams == null ? null : Math.round(w.grams - w.chartGrams);
+  const gapText = gap == null ? '' : gap === 0 ? ', on the chart' : `, ${Math.abs(gap)} g ${gap < 0 ? 'under' : 'over'} the chart (${w.chartGrams} g)`;
+  const aim = x.basis.ageDays >= MIN_GAIN_FROM_DAY ? ` (aim for ${MIN_GAIN_G_PER_DAY} or more)` : '';
+  const gainText =
+    w.gainPerDay == null
+      ? ' Not enough weigh-ins yet to work out gain.'
+      : ` Gain since ${fmtDate(w.gainSince!)}: ${gramsPerDay(w.gainPerDay)}${aim}.`;
+  const staleText = w.stale ? ` That weight is ${w.daysOld} days old: weigh first.` : '';
+  return `Weight ${w.grams} g on ${fmtDate(w.date)}${gapText}.${gainText}${staleText}`;
+}
+
+/** Why a pup is not simply on the chart for its age. Empty when it is. */
+export function statusNote(x: FeedAssessment): string {
+  if (x.status === 'arrival') {
+    return `New arrival: this is milk for weight. Work up to ${x.agePlan.dailyMl} mL/day (milk for age) by the end of week two.`;
+  }
+  if (x.status === 'hold') {
+    const chart = x.agePlan.weaned ? 'weaned' : `${x.agePlan.dailyMl} mL/day`;
+    const why = !x.weight
+      ? 'there is no weight recorded'
+      : x.slowGain
+        ? 'the pup is gaining too slowly'
+        : x.weight.gainPerDay == null
+          ? 'there is no second weight yet to show it is gaining'
+          : 'the last weight is over a week old';
+    return `The chart says ${chart} at this age, but ${why}.`;
+  }
+  return '';
+}
+
+const HOLD_HEADING = "HOLD, don't cut milk";
+
+/** The amount, with where it comes from when that isn't the pup's age. */
+export function describeAssessment(x: FeedAssessment): string {
+  if (x.status === 'hold') {
+    if (x.plan.weaned) return `${HOLD_HEADING}. ${x.weight ? 'Keep to the milk they are on now' : 'Weigh before changing anything'}`;
+    const from = x.plan === x.agePlan ? 'Chart milk for age' : `Chart milk for ${x.weight!.grams} g`;
+    return `${HOLD_HEADING}. ${from}: ${describe(x.plan)}`;
+  }
+  if (x.status === 'arrival') return `Milk for ${x.weight!.grams} g: ${describe(x.plan)}`;
+  return describe(x.plan);
+}
+
 export interface AlertLine {
   name: string;
   orgAnimalId: string | null;
   sex?: string | null;
   today: FeedPlanForAge | null;
   basis: AgeBasis | null;
+  assessment: FeedAssessment | null;
   changed: boolean;
 }
 
@@ -457,7 +660,7 @@ export function describe(p: FeedPlanForAge): string {
   if (p.weaned) return 'weaned, no milk';
   const sameAll = p.schedule.every((v) => v === p.schedule[0]);
   const perFeed = sameAll ? `${p.schedule[0]} mL` : p.schedule.map((v) => `${v}`).join(' / ') + ' mL';
-  return `${p.dailyMl} mL/day, ${p.feedsPerDay} feeds: ${perFeed}`;
+  return `${p.dailyMl} mL/day, ${p.feedsPerDay} ${p.feedsPerDay === 1 ? 'feed' : 'feeds'}: ${perFeed}`;
 }
 
 function describeShort(p: FeedPlanForAge): string {
@@ -488,6 +691,21 @@ function fmtDate(iso: string): string {
   return `${Number(d)}/${Number(m)}/${y}`;
 }
 
+/** Weight line for WhatsApp, e.g. "⚖️ 210 g on 23/12, 97 g under chart, gaining 1.4 g a day". */
+function waWeight(x: FeedAssessment): string {
+  const w = x.weight;
+  if (!w) return '⚖️ No weight yet: weigh first';
+  const gap = w.chartGrams == null ? 0 : Math.round(w.grams - w.chartGrams);
+  return [
+    `⚖️ ${w.grams} g on ${fmtDate(w.date).replace(/\/\d+$/, '')}`,
+    gap < 0 ? `${-gap} g under chart` : null,
+    w.gainPerDay == null ? null : w.gainPerDay > 0 ? `gaining ${gramsPerDay(w.gainPerDay)}` : w.gainPerDay < 0 ? `losing ${gramsPerDay(-w.gainPerDay)}` : 'no gain',
+    w.stale ? '*weigh first*' : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 function goatRecipeFor(ml: number): string {
   const glucose = Math.round(((ml * 3.5) / 100) * 10) / 10;
   const syrup = Math.round((ml / 100) * 10) / 10;
@@ -501,12 +719,15 @@ export function buildFeedAlert(
   appUrl = 'https://wild-track360.vercel.app'
 ): FeedAlert {
   const today = sydneyDate(now);
+  const yesterday = new Date(Date.parse(today + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
   const lines: AlertLine[] = animals.map((a) => {
-    const basis = resolveAge(a, today);
-    if (!basis) return { name: a.name, orgAnimalId: a.orgAnimalId, sex: a.sex, today: null, basis: null, changed: false };
-    const t = feedPlanForAge(basis.ageDays, formula);
-    const y = feedPlanForAge(basis.ageDays - 1, formula);
-    return { name: a.name, orgAnimalId: a.orgAnimalId, sex: a.sex, today: t, basis, changed: plansDiffer(t, y) || !!t.milestone };
+    const x = assessFeed(a, today, formula);
+    const who = { name: a.name, orgAnimalId: a.orgAnimalId, sex: a.sex };
+    if (!x) return { ...who, today: null, basis: null, assessment: null, changed: false };
+    // "Now weaned" would contradict a hold.
+    const t = x.status === 'hold' && x.agePlan.weaned ? { ...x.plan, milestone: null } : { ...x.plan, milestone: x.agePlan.milestone };
+    const y = assessFeed(asOfYesterday(a, now), yesterday, formula);
+    return { ...who, today: t, basis: x.basis, assessment: x, changed: assessmentsDiffer(x, y) || !!t.milestone };
   });
   const changed = lines.filter((l) => l.changed);
   const saltedWater = saltedWaterOk(animals, today);
@@ -519,9 +740,12 @@ export function buildFeedAlert(
     timeZone: 'UTC',
   });
 
-  const changeList = changed.map(
-    (l) => `${l.name} ${l.today!.weaned ? 'weaned' : `${l.today!.dailyMl} mL/day`}`
-  );
+  const held = lines.filter((l) => l.assessment?.status === 'hold');
+  const changeList = changed
+    .filter((l) => l.assessment!.status !== 'hold')
+    .map((l) => `${l.name} ${l.today!.weaned ? 'weaned' : `${l.today!.dailyMl} mL/day`}`);
+  // Holds are always named, changed or not: they are what a carer must not miss.
+  if (held.length > 0) changeList.push(`hold milk for ${held.map((l) => l.name).join(', ')}`);
   if (saltedWaterNew) changeList.push('salted water now OK');
   const subject = anyChanged ? `Feed change ${nice}: ${changeList.join(', ')}` : `Feeds ${nice}: no changes`;
 
@@ -553,28 +777,45 @@ export function buildFeedAlert(
     const p = l.today;
     const times = FEED_TIMES[p.feedsPerDay] ? ` at ${FEED_TIMES[p.feedsPerDay]}` : '';
     const flag = l.changed ? 'CHANGED: ' : '';
-    textLines.push(`${flag}${l.name}${id}, day ${p.ageDays}: ${describe(p)}${p.weaned ? '' : times}`);
+    const x = l.assessment!;
     const b = l.basis!;
+    const headline = describeAssessment(x);
+    const why = statusNote(x);
+    const wt = weightNote(x);
+    textLines.push(`${flag}${l.name}${id}, day ${b.ageDays}: ${headline}${p.weaned ? '' : times}`);
+    if (why) textLines.push(`   ${why}`);
+    textLines.push(`   ${wt}`);
     const ageNote =
       b.source === 'intake-forearm'
         ? `Age from intake forearm ${b.intakeForearmMm} mm on ${fmtDate(b.intakeDate!)}${b.outsideChart ? ' (outside the chart, check)' : ''}.` +
           (b.latestDate !== b.intakeDate
-            ? ` Latest forearm ${b.latestForearmMm} mm on ${fmtDate(b.latestDate!)}; chart forearm for day ${p.ageDays} is ${chartForearmForAge(p.ageDays) ?? 'n/a'} mm.`
+            ? ` Latest forearm ${b.latestForearmMm} mm on ${fmtDate(b.latestDate!)}; chart forearm for day ${b.ageDays} is ${chartForearmForAge(b.ageDays) ?? 'n/a'} mm.`
             : '')
         : 'No forearm recorded: age is from the date of birth in WildTrack360.';
     textLines.push(`   ${ageNote}`);
     if (p.milestone) textLines.push(`   Chart note: ${p.milestone}`);
     const waTimes = p.weaned || sharedTimes ? '' : times;
     if (waLines[waLines.length - 1] !== '') waLines.push('');
-    waLines.push(`${nailColour(l.name).emoji} *${l.name}*  ·  ${sexWord(l.sex).replace(' · ', '')}${sexWord(l.sex) ? ', ' : ''}${ageWords(p.ageDays)}`);
-    waLines.push(`${describeShort(p)}${waTimes}`);
+    waLines.push(`${nailColour(l.name).emoji} *${l.name}*  ·  ${sexWord(l.sex).replace(' · ', '')}${sexWord(l.sex) ? ', ' : ''}${ageWords(b.ageDays)}`);
+    if (x.status === 'hold') waLines.push(`✋ *Hold: don't cut milk*`);
+    if (!(x.status === 'hold' && p.weaned)) {
+      const forWeight = x.status !== 'chart' && x.plan !== x.agePlan ? ` (for ${x.weight!.grams} g)` : '';
+      waLines.push(`${describeShort(p)}${forWeight}${waTimes}`);
+    }
+    if (x.status === 'arrival') waLines.push(`New arrival: work up to ${x.agePlan.dailyMl} mL a day`);
     if (l.changed) waLines.push('🔺 _Feed changed today_');
     if (p.milestone) waLines.push(`📌 _${p.milestone}_`);
+    waLines.push(waWeight(x));
     htmlRows.push(
-      `<tr style="${l.changed ? 'background:#fff7d6' : ''}"><td>${nailDot(l.name)}<b>${l.name}</b>${id}${l.changed ? ' <span style="color:#b45309">changed</span>' : ''}</td><td>day ${p.ageDays}</td><td>${describe(p)}${p.weaned ? '' : `<br><span style="color:#666">${times.replace(' at ', '')}</span>`}<br><span style="color:#666;font-size:12px">${ageNote}</span>${p.milestone ? `<br><i>Chart note: ${p.milestone}</i>` : ''}</td></tr>`
+      `<tr style="${l.changed ? 'background:#fff7d6' : ''}"><td>${nailDot(l.name)}<b>${l.name}</b>${id}${l.changed ? ' <span style="color:#b45309">changed</span>' : ''}</td><td>day ${b.ageDays}</td><td>${x.status === 'hold' ? `<b style="color:#b91c1c">${headline}</b>` : headline}${p.weaned || !times ? '' : `<br><span style="color:#666">${times.replace(' at ', '')}</span>`}${why ? `<br>${why}` : ''}<br><span style="${x.slowGain || x.weighDue ? 'color:#b45309;font-weight:bold' : 'color:#444'};font-size:13px">${wt}</span><br><span style="color:#666;font-size:12px">${ageNote}</span>${p.milestone ? `<br><i>Chart note: ${p.milestone}</i>` : ''}</td></tr>`
     );
   }
 
+  // Safety note for held pups: the chart amount may be well above what they are on now.
+  const holdNote =
+    held.length > 0
+      ? `Held pups: if a pup is already on less milk than shown, don't jump to that amount. Build up gradually, offer, never force, and ask your vet how fast. If weight has slowed or stopped, get help from your vet or an experienced flying-fox carer straight away (Flying-fox Manual v4, 3.041 p.514).`
+      : '';
   const recipe =
     formula === 'goats-milk' && totalToday > 0
       ? `Make up for today (all pups, ${Math.round(totalToday)} mL): ${goatRecipeFor(Math.ceil(totalToday))}.`
@@ -584,7 +825,7 @@ export function buildFeedAlert(
       ? "Volumes: Pinson, Flying-fox Milk Replacer chart v3 (cow's milk, 2 Feb 2026), which the Flying-fox Manual v4 (3.025) uses for goat's milk. Recipe per 100 mL from the Manual (3.021)."
       : 'Volumes: Pinson, Biolac Flying-fox Milk chart v4 (2 Feb 2026), Flying-fox Manual v4 (3.025).';
   const footer =
-    'These are milk-for-age volumes. Newly arrived pups are fed for their weight until settled, and should be on milk-for-age by the end of their second week in care (Manual 3.026). The chart is a guide only: offer, never force.';
+    'Settled pups are fed for their age, set by intake forearm. New arrivals are fed for their latest weight, and should be on milk-for-age by the end of their second week in care (Manual 3.027 p.423). From day 70, milk is only cut if the latest weights show a gain of at least 2.6 g a day (the figure is from Manual 3.041 p.514; the hold is our own shelter rule). The chart is a guide only: offer, never force.';
 
   if (recipe) {
     const ml = Math.ceil(totalToday);
@@ -595,16 +836,19 @@ export function buildFeedAlert(
   const saltedHeading = 'Now OK to make lightly salted water available in drippers';
   const saltedWhy = 'All pups in care are now 11 weeks or older by forearm.';
   if (saltedWater) waLines.push('', `🧂 *${saltedHeading}*`, `${saltedWhy} ${SALTED_WATER_RECIPE}`, SALTED_WATER_CARE);
+  if (holdNote) waLines.push('', "✋ _Held pups: if already on less milk than shown, build up gradually. Don't jump to it._");
   waLines.push('', '💛 _Offer, never force: the chart is a guide only._');
   const whatsappText = waLines.join('\n');
   const whatsappUrl = whatsappShareUrl(whatsappText);
   const shareUrl = feedSharePageUrl(whatsappText, appUrl);
 
   if (saltedWater) textLines.push('', `${saltedHeading}. ${saltedWhy}`, `Recipe: ${SALTED_WATER_RECIPE}`, `${SALTED_WATER_CARE} (${SALTED_WATER_SOURCE})`);
+  if (holdNote) textLines.push('', holdNote);
   textLines.push('', recipe, derived, footer, '', `Copy for the shelter WhatsApp group: ${shareUrl}`, '', `WildTrack360: ${appUrl}/tools/growth-comparison`);
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">
 <p><b>Flying-fox feeds for ${nice}</b> (${FORMULA_LABEL[formula]})</p>
 <table cellpadding="6" style="border-collapse:collapse;border:1px solid #ddd">${htmlRows.join('')}</table>
+${holdNote ? `<div style="background:#fdecec;color:#222;border-left:4px solid #b91c1c;padding:10px 14px;margin:12px 0">${holdNote}</div>` : ''}
 ${recipe ? `<p>${recipe}</p>` : ''}
 ${saltedWater ? `<div style="background:#e8f3ee;border-left:4px solid #2d6a4f;padding:10px 14px;margin:12px 0"><b>${saltedHeading}</b><br>${saltedWhy}<br><b>Recipe:</b> ${SALTED_WATER_RECIPE}<br>${SALTED_WATER_CARE}<br><span style="color:#666;font-size:12px">${SALTED_WATER_SOURCE}</span></div>` : ''}
 <p><a href="${shareUrl}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:6px">Copy for WhatsApp group</a><br><span style="color:#666;font-size:12px">Opens today's feeds with a Copy button. Copy, open the shelter group, paste and send.</span></p>

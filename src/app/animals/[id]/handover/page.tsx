@@ -89,6 +89,7 @@ export default async function HandoverPage({ params }: { params: Promise<{ id: s
     `*${animal.name}*${animal.orgAnimalId ? ` (${animal.orgAnimalId})` : ''}`,
     about,
     feed ? `\n*Milk today:* ${feed.weaned ? 'weaned, no milk' : `${feed.plan} (${feed.formula})`}` : null,
+    feed?.note ?? null,
     feed?.times ? `*Times:* ${feed.times}` : null,
     weighIns.length > 0 ? `\n*Weigh-ins*\n${weighIns.map((m) => `- ${day(m.date)}: ${measured(m)}`).join('\n')}` : null,
     animal.reminders.length > 0 ? `\n*Remember*\n${animal.reminders.map((r) => `- ${r.message}`).join('\n')}` : null,
@@ -145,6 +146,7 @@ export default async function HandoverPage({ params }: { params: Promise<{ id: s
         <section className={section}>
           <h2 className="text-2xl font-semibold">Milk today</h2>
           <p className="text-xl font-medium">{feed.weaned ? 'Weaned, no milk' : feed.plan}</p>
+          <p>{feed.note}</p>
           {feed.times && <p>Suggested times: {feed.times}</p>}
           {!feed.weaned && (
             <p className="text-base text-muted-foreground">
