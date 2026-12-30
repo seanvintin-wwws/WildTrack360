@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { Info } from "lucide-react";
 import {
   CartesianGrid,
-  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -55,6 +54,7 @@ import { isGouldsWattledBat } from "@/lib/goulds-wattled-bat-chart";
 import { GouldsWattledBatStages } from "@/components/growth/goulds-wattled-bat-stages";
 import { PINSON_CHART_SOURCE, pinsonAgesSpecies, pinsonReference } from "@/lib/pinson-ghff-chart";
 import { interpolateValue, type GrowthReferencePoint } from "@/lib/growth-utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { seriesColours } from "@/lib/nail-colours";
 
 const EXPECTED_COLOUR = "#8b938d";
@@ -105,12 +105,59 @@ function formatComparison(c: MetricComparison | null, unit: string) {
   );
 }
 
+interface DayValue {
+  dataKey?: string | number;
+  name?: string;
+  value?: number;
+  color?: string;
+}
+
+/**
+ * Pop-up for one day: expected charts first, then animals heaviest (or longest)
+ * first. Uses more columns when many animals share a day, so it still fits.
+ */
+function DayValues({
+  active,
+  payload = [],
+  label: age,
+  unit,
+}: {
+  active?: boolean;
+  payload?: DayValue[];
+  label?: number;
+  unit: string;
+}) {
+  if (!active || payload.length === 0) return null;
+  const isAnimal = (d: DayValue) => String(d.dataKey).startsWith("a_");
+  const values = [
+    ...payload.filter((d) => !isAnimal(d)),
+    ...payload.filter(isAnimal).sort((a, b) => (b.value ?? 0) - (a.value ?? 0)),
+  ];
+  const columns = values.length > 12 ? "grid-flow-col gap-x-3" : "";
+  return (
+    <div className="w-max max-w-[calc(100vw-4rem)] rounded-md border bg-background p-2 text-xs shadow-md">
+      <p className="mb-1 font-medium">Day {age} ({unit})</p>
+      <div
+        className={`grid ${columns}`}
+        style={columns ? { gridTemplateRows: `repeat(${Math.ceil(values.length / 2)}, auto)` } : undefined}
+      >
+        {values.map((d) => (
+          <span key={d.dataKey} className="leading-4" style={{ color: d.color }}>
+            {d.name}: {d.value}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function GrowthComparisonClient({
   animalsBySpecies,
   references,
   defaultSpecies,
   today,
 }: Props) {
+  const isMobile = useIsMobile();
   const speciesNames = Object.keys(animalsBySpecies).sort();
   const [species, setSpecies] = useState<string | null>(defaultSpecies);
   const [metric, setMetric] = useState<ComparisonMetric>("weightGrams");
@@ -365,61 +412,84 @@ export default function GrowthComparisonClient({
             {plotted.length === 0 && expectedKeys.length === 0 ? (
               <p className="text-sm text-muted-foreground">Tick at least one animal to plot it.</p>
             ) : (
-              <ZoomableChart full={fullView} resetKey={`${species}:${metric}`}>
-                {(view) => (
-                  <ResponsiveContainer width="100%" height={400}>
-                    <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 24, left: 8 }}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis
-                        dataKey="ageDays"
-                        type="number"
-                        domain={view.x}
-                        ticks={axisTicks(view.x, 1)}
-                        allowDataOverflow
-                        label={{ value: "Age (days)", position: "insideBottom", offset: -12 }}
-                      />
-                      <YAxis
-                        domain={view.y}
-                        ticks={axisTicks(view.y)}
-                        allowDataOverflow
-                        label={{ value: `${COMPARISON_METRICS[metric].label} (${unit})`, angle: -90, position: "insideLeft" }}
-                      />
-                      <Tooltip
-                        formatter={(value: number, name: string) => [`${value} ${unit}`, name]}
-                        labelFormatter={(age) => `Day ${age}`}
-                      />
-                      <Legend verticalAlign="top" wrapperStyle={{ paddingBottom: 8 }} />
-                      {expectedKeys.map(({ key, name, colour, dash }) => (
-                        <Line
-                          key={key}
-                          type="monotone"
-                          dataKey={key}
-                          name={name}
-                          stroke={colour}
-                          strokeDasharray={dash}
-                          strokeWidth={2}
-                          dot={false}
-                          connectNulls
-                          isAnimationActive={false}
+              <>
+                {/* Animal names stay out of the chart: the Animals list is the
+                    colour key, so the graph keeps its size with any number in care. */}
+                <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  {expectedKeys.map(({ key, name, colour, dash }) => (
+                    <span key={key} className="flex items-center gap-2">
+                      <svg width="28" height="4" aria-hidden>
+                        <line x1="0" y1="2" x2="28" y2="2" stroke={colour} strokeWidth="2" strokeDasharray={dash} />
+                      </svg>
+                      {name}
+                    </span>
+                  ))}
+                  {plotted.length > 0 && (
+                    <span className="text-muted-foreground">
+                      Each animal&apos;s colour is in the Animals list
+                      <span className="lg:hidden"> below</span>.
+                    </span>
+                  )}
+                </div>
+                <ZoomableChart full={fullView} resetKey={`${species}:${metric}`}>
+                  {(view) => (
+                    <div className="h-[400px] lg:h-[640px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 24, left: 8 }}>
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis
+                            dataKey="ageDays"
+                            type="number"
+                            domain={view.x}
+                            ticks={axisTicks(view.x, 1)}
+                            allowDataOverflow
+                            label={{ value: "Age (days)", position: "insideBottom", offset: -12 }}
+                          />
+                          <YAxis
+                            domain={view.y}
+                            ticks={axisTicks(view.y)}
+                            allowDataOverflow
+                            label={{ value: `${COMPARISON_METRICS[metric].label} (${unit})`, angle: -90, position: "insideLeft" }}
+                          />
+                          <Tooltip
+                          content={<DayValues unit={unit} />}
+                          wrapperStyle={{ zIndex: 10 }}
+                          // With many animals on a phone the pop-up needs the full width.
+                          position={isMobile && plotted.length > 9 ? { x: 0, y: 0 } : undefined}
                         />
-                      ))}
-                      {plotted.map((p) => (
-                        <Line
-                          key={p.animal.id}
-                          type="monotone"
-                          dataKey={`a_${p.animal.id}`}
-                          name={label(p.animal)}
-                          stroke={p.colour}
-                          strokeWidth={2}
-                          dot={{ r: 4 }}
-                          connectNulls
-                          isAnimationActive={false}
-                        />
-                      ))}
-                    </LineChart>
-                  </ResponsiveContainer>
-                )}
-              </ZoomableChart>
+                          {expectedKeys.map(({ key, name, colour, dash }) => (
+                            <Line
+                              key={key}
+                              type="monotone"
+                              dataKey={key}
+                              name={name}
+                              stroke={colour}
+                              strokeDasharray={dash}
+                              strokeWidth={2}
+                              dot={false}
+                              connectNulls
+                              isAnimationActive={false}
+                            />
+                          ))}
+                          {plotted.map((p) => (
+                            <Line
+                              key={p.animal.id}
+                              type="monotone"
+                              dataKey={`a_${p.animal.id}`}
+                              name={label(p.animal)}
+                              stroke={p.colour}
+                              strokeWidth={2}
+                              dot={{ r: 4 }}
+                              connectNulls
+                              isAnimationActive={false}
+                            />
+                          ))}
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </ZoomableChart>
+              </>
             )}
           </CardContent>
         </Card>
@@ -453,7 +523,7 @@ export default function GrowthComparisonClient({
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="grid grid-cols-2 content-start gap-x-2 gap-y-2 sm:grid-cols-3 lg:max-h-[46rem] lg:grid-cols-1 lg:overflow-y-auto">
             {prepared.filter((p) => !inCareOnly || p.animal.status === "IN_CARE").map((p) => (
               <label
                 key={p.animal.id}
