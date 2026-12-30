@@ -135,16 +135,15 @@ function DayValues({
   ];
   const columns = values.length > 12 ? "grid-flow-col gap-x-3" : "";
   return (
-    <div className="rounded-md border bg-background p-2 text-xs shadow-md">
-      <p className="mb-1 font-medium">Day {age}</p>
+    <div className="w-max max-w-[calc(100vw-4rem)] rounded-md border bg-background p-2 text-xs shadow-md">
+      <p className="mb-1 font-medium">Day {age} ({unit})</p>
       <div
         className={`grid ${columns}`}
         style={columns ? { gridTemplateRows: `repeat(${Math.ceil(values.length / 2)}, auto)` } : undefined}
       >
         {values.map((d) => (
-          <span key={d.dataKey} className="whitespace-nowrap leading-4" style={{ color: d.color }}>
-            {d.name?.replace(/ \(\d+\)$/, "")}
-            <span className="hidden sm:inline">{d.name?.match(/ \(\d+\)$/)?.[0]}</span>: {d.value} {unit}
+          <span key={d.dataKey} className="leading-4" style={{ color: d.color }}>
+            {d.name}: {d.value}
           </span>
         ))}
       </div>
