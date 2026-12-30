@@ -367,57 +367,59 @@ export default function GrowthComparisonClient({
             ) : (
               <ZoomableChart full={fullView} resetKey={`${species}:${metric}`}>
                 {(view) => (
-                  <ResponsiveContainer width="100%" height={400}>
-                    <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 24, left: 8 }}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis
-                        dataKey="ageDays"
-                        type="number"
-                        domain={view.x}
-                        ticks={axisTicks(view.x, 1)}
-                        allowDataOverflow
-                        label={{ value: "Age (days)", position: "insideBottom", offset: -12 }}
-                      />
-                      <YAxis
-                        domain={view.y}
-                        ticks={axisTicks(view.y)}
-                        allowDataOverflow
-                        label={{ value: `${COMPARISON_METRICS[metric].label} (${unit})`, angle: -90, position: "insideLeft" }}
-                      />
-                      <Tooltip
-                        formatter={(value: number, name: string) => [`${value} ${unit}`, name]}
-                        labelFormatter={(age) => `Day ${age}`}
-                      />
-                      <Legend verticalAlign="top" wrapperStyle={{ paddingBottom: 8 }} />
-                      {expectedKeys.map(({ key, name, colour, dash }) => (
-                        <Line
-                          key={key}
-                          type="monotone"
-                          dataKey={key}
-                          name={name}
-                          stroke={colour}
-                          strokeDasharray={dash}
-                          strokeWidth={2}
-                          dot={false}
-                          connectNulls
-                          isAnimationActive={false}
+                  <div className="h-[400px] lg:h-[640px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 24, left: 8 }}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis
+                          dataKey="ageDays"
+                          type="number"
+                          domain={view.x}
+                          ticks={axisTicks(view.x, 1)}
+                          allowDataOverflow
+                          label={{ value: "Age (days)", position: "insideBottom", offset: -12 }}
                         />
-                      ))}
-                      {plotted.map((p) => (
-                        <Line
-                          key={p.animal.id}
-                          type="monotone"
-                          dataKey={`a_${p.animal.id}`}
-                          name={label(p.animal)}
-                          stroke={p.colour}
-                          strokeWidth={2}
-                          dot={{ r: 4 }}
-                          connectNulls
-                          isAnimationActive={false}
+                        <YAxis
+                          domain={view.y}
+                          ticks={axisTicks(view.y)}
+                          allowDataOverflow
+                          label={{ value: `${COMPARISON_METRICS[metric].label} (${unit})`, angle: -90, position: "insideLeft" }}
                         />
-                      ))}
-                    </LineChart>
-                  </ResponsiveContainer>
+                        <Tooltip
+                          formatter={(value: number, name: string) => [`${value} ${unit}`, name]}
+                          labelFormatter={(age) => `Day ${age}`}
+                        />
+                        <Legend verticalAlign="top" wrapperStyle={{ paddingBottom: 8 }} />
+                        {expectedKeys.map(({ key, name, colour, dash }) => (
+                          <Line
+                            key={key}
+                            type="monotone"
+                            dataKey={key}
+                            name={name}
+                            stroke={colour}
+                            strokeDasharray={dash}
+                            strokeWidth={2}
+                            dot={false}
+                            connectNulls
+                            isAnimationActive={false}
+                          />
+                        ))}
+                        {plotted.map((p) => (
+                          <Line
+                            key={p.animal.id}
+                            type="monotone"
+                            dataKey={`a_${p.animal.id}`}
+                            name={label(p.animal)}
+                            stroke={p.colour}
+                            strokeWidth={2}
+                            dot={{ r: 4 }}
+                            connectNulls
+                            isAnimationActive={false}
+                          />
+                        ))}
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
                 )}
               </ZoomableChart>
             )}
