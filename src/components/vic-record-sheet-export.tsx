@@ -81,8 +81,8 @@ export function VicRecordSheetExport({ variant = 'card' }: VicRecordSheetExportP
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Produces the record DEECA asks for under Condition 23, covering the
-          last three years. It fills in DEECA&rsquo;s own electronic record
+          Produces the record DEECA asks for under Condition 23, covering every
+          animal in care during the last three years. It fills in DEECA&rsquo;s own electronic record
           sheet, with the same columns, colours and drop-down lists.
         </p>
 

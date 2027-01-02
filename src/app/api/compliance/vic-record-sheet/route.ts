@@ -5,6 +5,7 @@ import { getUserRole, hasPermission } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { VicReportGenerator } from '@/lib/vic-report-generator'
 import { recordSheetHolder } from '@/lib/vic-record-sheet-holder'
+import { recordSheetAnimals, recordSheetWindow } from '@/lib/vic-record-sheet-window'
 import { vicIsoDate } from '@/lib/vic-date';
 
 /**
@@ -40,19 +41,13 @@ export const GET = async (request: Request) => {
   }
 
   const url = new URL(request.url)
-  const startDateRaw = url.searchParams.get('startDate')
-  const endDateRaw = url.searchParams.get('endDate')
-
   // Default to the three-year retention window, since that is the period an
   // Authorised Officer can ask to see (Condition 23).
-  const endDate = endDateRaw ? new Date(endDateRaw) : new Date()
-  const startDate = startDateRaw
-    ? new Date(startDateRaw)
-    : new Date(new Date().setFullYear(endDate.getFullYear() - 3))
-
-  if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+  const period = recordSheetWindow(url.searchParams.get('startDate'), url.searchParams.get('endDate'))
+  if (!period) {
     return NextResponse.json({ error: 'Invalid date range' }, { status: 400 })
   }
+  const { startDate, endDate } = period
 
   try {
     const organization = await prisma.organisationSettings
@@ -60,13 +55,7 @@ export const GET = async (request: Request) => {
       .catch(() => null)
 
     const animals = await prisma.animal.findMany({
-      where: {
-        clerkOrganizationId: orgId,
-        OR: [
-          { dateFound: { gte: startDate, lte: endDate } },
-          { dateAdmitted: { gte: startDate, lte: endDate } },
-        ],
-      },
+      where: recordSheetAnimals(orgId, period),
     })
 
     const generator = new VicReportGenerator({
