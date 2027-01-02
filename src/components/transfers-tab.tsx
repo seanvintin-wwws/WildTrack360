@@ -8,6 +8,16 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -82,6 +92,7 @@ export function TransfersTab({
   const [transfers, setTransfers] = useState<AnimalTransfer[]>(initialTransfers);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deleting, setDeleting] = useState<AnimalTransfer | null>(null);
   const { toast } = useToast();
 
   // Sync count to parent via effect to avoid setState-during-render
@@ -206,7 +217,7 @@ export function TransfersTab({
                       {TRANSFER_TYPE_LABELS[transfer.transferType] || transfer.transferType}
                     </Badge>
                     {canManageTransfers && (
-                      <Button variant="ghost" size="sm" onClick={() => handleDelete(transfer.id)} className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive">
+                      <Button variant="ghost" size="sm" onClick={() => setDeleting(transfer)} aria-label="Delete transfer" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive">
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     )}
@@ -449,6 +460,29 @@ export function TransfersTab({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this transfer?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleting &&
+                `${formatVicDate(deleting.transferDate)}, to ${deleting.receivingEntity}. This can't be undone.`}
+              {animalStatus === "TRANSFERRED" &&
+                ` ${animalName} will still be marked as transferred until you change that in Edit Animal.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => deleting && handleDelete(deleting.id)}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
